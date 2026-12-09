@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>התקנת אהבל המשפט</title>
+<meta name="description" content="מדריך התקנה לאהבל המשפט — מהורדה ועד אשף ההפעלה הראשונה, כולל אזהרת ווינדוס, שתי בקשות הקוד ותקלות נפוצות.">
+
+<!--
+  ההטמעה, בשתי מילים
+  ==================
+
+  הקובץ הזה עובד בשני אופנים, וזו הסיבה שהוא בנוי כפי שהוא:
+
+  1. כעמוד עצמאי — פתחו אותו, או העלו אותו לאתר כמו שהוא.
+
+  2. כקטע בתוך עמוד קיים — העתיקו את בלוק ה-<style> ואת ה-<div class="ahabal-guide">
+     אל תוך התבנית שלכם. **כל כלל CSS כאן תחום תחת .ahabal-guide**, ואין אף סלקטור
+     חשוף כמו h2 או table. בלי התיחום, הכללים האלה והכללים של האתר היו דורסים אלה
+     את אלה לשני הכיוונים — וזה נראה כמו עמוד שבור ולא כמו התנגשות סגנונות.
+
+     נבדק מול אתר עם כללים גלובליים אגרסיביים (ראו "שכבת ההגנה" למטה). מה ש**כן**
+     יעבור: כלל של האתר שנושא !important, למשל `h2 { color: … !important }` — שום
+     ספציפיות לא גוברת על זה. אם באתר שלכם יש כללים כאלה, השתמשו באפשרות 3.
+
+  3. כ-iframe — הבידוד היחיד שהוא באמת מוחלט. הקובץ הוא מסמך שלם ועומד בפני עצמו,
+     ולכן זה עובד כמו שהוא:
+
+       <iframe src="/install-guide.html" title="התקנת אהבל המשפט"
+               style="width:100%;border:0;height:100vh"
+               loading="lazy"></iframe>
+
+     שווה להוסיף סקריפט קצר שמתאים את הגובה לתוכן, אחרת נוצרת גלילה בתוך גלילה.
+
+  הגופנים נטענים מ-Google Fonts. באתר ציבורי זה בסדר; אם אתם מעדיפים לא לתלות את
+  העמוד בשרת חיצוני, החליפו את ה-<link> שלמטה בגופנים המקומיים של האתר — מחסנית
+  הגיבוי (Segoe UI ואז system-ui) כבר מוגדרת בכל מקום.
+
+  ערכה כהה: העמוד מתאים את עצמו להעדפת המערכת. אם האתר שלכם בהיר בלבד, הוסיפו
+  class="ahabal-guide is-light" ל-div והערכה הכהה לא תיכנס לפעולה.
+-->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Rubik:wght@500;600;700&display=swap">
+
+<style>
+/* ============================================================================
+   אהבל המשפט — מדריך התקנה
+   הפלטה לקוחה מילה-במילה מ-web/src/index.css של התוכנה עצמה, כדי שהמדריך והמוצר
+   ייראו דבר אחד. כל צירוף כאן כבר עובר את בדיקת הניגודיות AAA (7:1) של הפרויקט.
+   ============================================================================ */
+
+.ahabal-guide {
+  --petrol-50:  #E8F5F9;
+  --petrol-100: #CCEBF3;
+  --petrol-300: #68C4DE;
+  --petrol-800: #044E66;
+  --petrol-900: #003647;
+
+  --ground:       #F6F6F6;
+  --surface:      #ffffff;
+  --surface-sunk: #F0F4F6;
+  --ink:          #111827;
+  --ink-muted:    #374151;
+  --rule:         #E5E7EB;
+  --rule-strong:  #C9D6DC;
+
+  --accent:       var(--petrol-800);
+  --accent-soft:  var(--petrol-50);
+  --accent-hover: var(--petrol-900);
+
+  --warn-bg:   #fef9c3;
+  --warn-ink:  #713f12;
+  --warn-edge: #d9c27a;
+  --stop-bg:   #fee2e2;
+  --stop-ink:  #7f1d1d;
+  --stop-edge: #e3a9a9;
+
+  --shadow: 0 1px 3px rgba(4, 78, 102, .10);
+  --radius: 8px;
+
+  /* מוגדר על המיכל ולא על body, כדי שהטמעה לא תשנה את האתר סביבה. */
+  direction: rtl;
+  text-align: start;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: 'Heebo', 'Segoe UI', system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  padding: 2.5rem 1.5rem 4rem;
+}
+
+/* ההעדפה של המערכת, אלא אם הוצמד is-light. */
+@media (prefers-color-scheme: dark) {
+  .ahabal-guide:not(.is-light) {
+    --ground:       #0B1A21;
+    --surface:      #12262F;
+    --surface-sunk: #0E2028;
+    --ink:          #E8F0F3;
+    --ink-muted:    #A9BFC8;
+    --rule:         #1F3D49;
+    --rule-strong:  #2C5464;
+
+    --accent:       var(--petrol-300);
+    --accent-soft:  #102C38;
+    --accent-hover: var(--petrol-100);
+
+    --warn-bg:   #33290A;
+    --warn-ink:  #F0D68A;
+    --warn-edge: #5C4A16;
+    --stop-bg:   #351616;
+    --stop-ink:  #F2ABAB;
+    --stop-edge: #5E2626;
+
+    --shadow: 0 1px 3px rgba(0, 0, 0, .45);
+  }
+}
+
+/* עמוד עצמאי: הרקע נמשך עד קצוות החלון. בהטמעה זה פשוט לא חל. */
+body:has(> .ahabal-guide) { margin: 0; background: #F6F6F6; }
+@media (prefers-color-scheme: dark) {
+  body:has(> .ahabal-guide:not(.is-light)) { background: #0B1A21; }
+}
+
+/* ---- שכבת ההגנה ----------------------------------------------------------
+   תיחום מעלה ספציפיות, אבל הוא מגן רק על מאפיינים שהוצהרו בפועל. שני דברים נמצאו
+   בבדיקה מול אתר עם כללים גלובליים:
+
+   · כלל של האתר כמו `h2 { text-align: center; border-bottom: … }` חל בלי התנגדות,
+     כי המדריך פשוט לא אמר דבר על יישור או מסגרת של כותרת.
+   · כלל כמו `* { font-family: … }` או `p { line-height: 3 }` חל **ישירות** על
+     האלמנט, וכל הצהרה ישירה גוברת על ירושה מהמיכל — ולא משנה כמה המיכל ספציפי.
+
+   לכן המאפיינים שאתרים נוטים להגדיר גלובלית מנוטרלים כאן, וכללי העיצוב שלמטה
+   (כולם ספציפיים יותר) מחזירים את מה שהמדריך באמת רוצה. */
+.ahabal-guide *,
+.ahabal-guide *::before,
+.ahabal-guide *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  font-style: inherit;
+  line-height: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: inherit;
+  text-decoration: none;
+  text-indent: 0;
+  list-style: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  float: none;
+  max-width: none;
+  min-width: 0;
+}
+
+.ahabal-guide .inner { max-width: 56rem; margin-inline: auto; }
+
+/* ---- כותרת ----------------------------------------------------------------
+   פאנל מוכל ולא רצועה לרוחב המסך: בתוך אתר, רצועה כהה שנמשכת מקצה לקצה מתנגשת
+   עם הכותרת של האתר עצמו. */
+
+.ahabal-guide .masthead {
+  background: linear-gradient(160deg, var(--petrol-800), var(--petrol-900));
+  color: #fff;
+  border-radius: var(--radius);
+  padding: 2.5rem 2rem;
+  margin-bottom: 2.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+}
+.ahabal-guide .eyebrow {
+  font-family: 'Rubik', 'Heebo', sans-serif;
+  font-size: .78rem;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--petrol-300);
+}
+.ahabal-guide .masthead h1 {
+  font-family: 'Rubik', 'Heebo', sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.9rem, 5vw, 2.7rem);
+  line-height: 1.15;
+  text-wrap: balance;
+  color: #fff;
+}
+.ahabal-guide .masthead p {
+  max-width: 46ch;
+  color: #CFE6EF;
+  font-size: 1.05rem;
+}
+.ahabal-guide .masthead dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem 2rem;
+  margin-top: 1.1rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid rgba(255, 255, 255, .18);
+  font-size: .9rem;
+}
+.ahabal-guide .masthead .pair { display: flex; align-items: baseline; gap: .5rem; }
+.ahabal-guide .masthead dt { color: #9FC7D6; }
+.ahabal-guide .masthead dd { font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* ---- טיפוגרפיה ---- */
+
+.ahabal-guide h2 {
+  font-family: 'Rubik', 'Heebo', sans-serif;
+  font-weight: 600;
+  font-size: 1.5rem;
+  line-height: 1.3;
+  margin: 3rem 0 .25rem;
+  text-wrap: balance;
+  text-align: start;
+  border: 0;
+  color: var(--ink);
+}
+.ahabal-guide h2:first-of-type { margin-top: 0; }
+.ahabal-guide h3 {
+  font-family: 'Rubik', 'Heebo', sans-serif;
+  font-weight: 600;
+  font-size: 1.08rem;
+  margin: 1.75rem 0 .35rem;
+  text-align: start;
+  border: 0;
+  color: var(--ink);
+}
+.ahabal-guide p { margin-bottom: 1rem; max-width: 66ch; text-align: start; line-height: 1.7; }
+.ahabal-guide .lede { color: var(--ink-muted); margin-bottom: 1.75rem; max-width: 62ch; }
+.ahabal-guide strong { font-weight: 700; }
+
+.ahabal-guide a { color: var(--accent); text-decoration: underline; text-underline-offset: .18em; }
+.ahabal-guide a:hover { color: var(--accent-hover); }
+.ahabal-guide a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.ahabal-guide code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: .88em;
+  background: var(--surface-sunk);
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  padding: .1em .38em;
+  unicode-bidi: isolate;
+  direction: ltr;
+  display: inline-block;
+  color: var(--ink);
+}
+
+.ahabal-guide pre {
+  background: var(--surface-sunk);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: .95rem 1.1rem;
+  overflow-x: auto;
+  direction: ltr;
+  text-align: left;
+  margin-bottom: 1rem;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: .88rem;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.ahabal-guide pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  display: inline;
+  font-size: inherit;
+}
+
+/* ---- רשימות ---- */
+
+.ahabal-guide ul,
+.ahabal-guide ol {
+  padding-inline-start: 1.3rem;
+  margin-bottom: 1rem;
+  max-width: 66ch;
+  text-align: start;
+}
+.ahabal-guide ul { list-style: disc; }
+.ahabal-guide ol { list-style: decimal; }
+/* אותה מלכודת, רמה אחת למטה: האיפוס מציב list-style ישירות על li, וזה גובר על
+   הירושה מה-ul. `inherit` מחזיר את הסימון של הרשימה שמכילה אותו. */
+.ahabal-guide li { display: list-item; list-style: inherit; }
+.ahabal-guide li { margin-bottom: .45rem; }
+.ahabal-guide li:last-child { margin-bottom: 0; }
+
+/* ---- מסלול השלבים: התקנה היא באמת רצף, ולכן המספור אומר משהו ---- */
+
+.ahabal-guide .steps {
+  list-style: none;
+  text-align: start;
+  padding: 0;
+  margin: 0;
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  counter-reset: step;
+}
+.ahabal-guide .steps > .step { list-style: none; }
+.ahabal-guide .checklist > li { list-style: none; }
+.ahabal-guide .step {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.5rem 1.6rem;
+  margin: 0;
+  display: grid;
+  grid-template-columns: 2.3rem 1fr;
+  gap: 0 1.1rem;
+  align-items: start;
+}
+.ahabal-guide .step::before {
+  counter-increment: step;
+  content: counter(step);
+  font-family: 'Rubik', 'Heebo', sans-serif;
+  font-weight: 600;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  inline-size: 2.3rem;
+  block-size: 2.3rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--rule-strong);
+}
+.ahabal-guide .step > h3 { margin: .25rem 0 .5rem; grid-column: 2; }
+.ahabal-guide .step > :not(h3) { grid-column: 2; }
+.ahabal-guide .step > p:last-child,
+.ahabal-guide .step > ul:last-child { margin-bottom: 0; }
+
+/* ---- הערות מודגשות ---- */
+
+.ahabal-guide .note {
+  border-radius: var(--radius);
+  padding: 1.15rem 1.3rem;
+  margin: 1.5rem 0;
+  border: 1px solid;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+.ahabal-guide .note p { margin: 0; max-width: 62ch; }
+.ahabal-guide .note-title {
+  font-family: 'Rubik', 'Heebo', sans-serif;
+  font-weight: 600;
+  font-size: 1rem;
+}
+.ahabal-guide .note.info { background: var(--accent-soft); border-color: var(--rule-strong); color: var(--ink); }
+.ahabal-guide .note.info .note-title { color: var(--accent); }
+.ahabal-guide .note.warn { background: var(--warn-bg); border-color: var(--warn-edge); color: var(--warn-ink); }
+.ahabal-guide .note.stop { background: var(--stop-bg); border-color: var(--stop-edge); color: var(--stop-ink); }
+.ahabal-guide .note.warn code,
+.ahabal-guide .note.stop code { color: inherit; background: rgba(0, 0, 0, .06); border-color: rgba(0, 0, 0, .12); }
+
+/* ---- רשימת הדרישות ---- */
+
+.ahabal-guide .checklist {
+  list-style: none;
+  text-align: start;
+  padding: 0;
+  max-width: none;
+  display: grid;
+  gap: .8rem;
+}
+.ahabal-guide .checklist > li {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1.4rem 1fr;
+  gap: .7rem;
+  align-items: start;
+  margin: 0;
+}
+.ahabal-guide .checklist .tick {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  border: 1px solid var(--rule-strong);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  font-size: .85rem;
+  font-weight: 700;
+  margin-top: .18rem;
+}
+.ahabal-guide .checklist .what { font-weight: 500; }
+.ahabal-guide .checklist .why { color: var(--ink-muted); font-size: .94rem; display: block; }
+
+/* ---- טבלה ---- */
+
+.ahabal-guide .scroller { overflow-x: auto; margin: 1.25rem 0; }
+.ahabal-guide table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  overflow: hidden;
+  font-size: .96rem;
+}
+.ahabal-guide th,
+.ahabal-guide td {
+  text-align: start;
+  padding: .8rem .95rem;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+  color: var(--ink);
+}
+.ahabal-guide thead th {
+  background: var(--surface-sunk);
+  font-family: 'Rubik', 'Heebo', sans-serif;
+  font-weight: 600;
+  font-size: .9rem;
+  white-space: nowrap;
+}
+.ahabal-guide tbody tr:last-child th,
+.ahabal-guide tbody tr:last-child td { border-bottom: none; }
+.ahabal-guide tbody th { font-weight: 500; white-space: nowrap; }
+.ahabal-guide .table-note {
+  caption-side: bottom;
+  text-align: start;
+  padding-top: .6rem;
+  color: var(--ink-muted);
+  font-size: .92rem;
+}
+
+.ahabal-guide hr {
+  border: none;
+  border-top: 1px solid var(--rule);
+  margin: 3.25rem 0 0;
+}
+.ahabal-guide .footnote {
+  color: var(--ink-muted);
+  font-size: .92rem;
+  margin-top: 2.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ahabal-guide *, .ahabal-guide *::before, .ahabal-guide *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-width: 34rem) {
+  .ahabal-guide { font-size: 16px; padding: 1.5rem 1rem 3rem; }
+  .ahabal-guide .masthead { padding: 1.75rem 1.35rem; }
+  .ahabal-guide .step { grid-template-columns: 1fr; gap: .5rem; padding: 1.25rem; }
+  .ahabal-guide .step::before { margin-bottom: .3rem; }
+  .ahabal-guide .step > h3,
+  .ahabal-guide .step > :not(h3) { grid-column: 1; }
+}
+
+/* מדריך התקנה הוא בדיוק סוג המסמך שמישהו מדפיס ומניח ליד המחשב. */
+@media print {
+  .ahabal-guide {
+    --ground: #fff;
+    --surface: #fff;
+    --surface-sunk: #f4f4f4;
+    --ink: #000;
+    --ink-muted: #333;
+    --rule: #bbb;
+    font-size: 11pt;
+    padding: 0;
+  }
+  .ahabal-guide .masthead { background: none; color: #000; border: 1px solid #bbb; }
+  .ahabal-guide .masthead h1 { color: #000; }
+  .ahabal-guide .masthead p { color: #333; }
+  .ahabal-guide .masthead dt { color: #555; }
+  .ahabal-guide .eyebrow { color: #555; }
+  .ahabal-guide .step,
+  .ahabal-guide .note,
+  .ahabal-guide table { break-inside: avoid; box-shadow: none; }
+  .ahabal-guide h2 { break-after: avoid; }
+}
+</style>
+</head>
+<body>
+
+<div class="ahabal-guide">
+<div class="inner">
+
+  <header class="masthead">
+    <div class="eyebrow">מדריך התקנה</div>
+    <h1>אהבל המשפט</h1>
+    <p>לקוח שולחני לנט המשפט. ההתקנה אורכת כמה דקות ואינה דורשת הרשאות מנהל.</p>
+    <dl>
+      <div class="pair"><dt>גרסה</dt><dd>0.1.1</dd></div>
+      <div class="pair"><dt>מערכת</dt><dd>Windows 10/11 · 64 סיביות</dd></div>
+      <div class="pair"><dt>גודל</dt><dd>69MB</dd></div>
+    </dl>
+  </header>
+
+  <h2>לפני שמתחילים</h2>
+  <p class="lede">
+    התוכנה מזדהה מול נט המשפט <strong>אך ורק</strong> בתעודה שעל הכרטיס החכם שלכם. בלי
+    כרטיס אפשר להתקין ולהריץ, אבל אי אפשר למשוך תיקים — יש למטרה הזו מצב הדגמה.
+  </p>
+
+  <ul class="checklist">
+    <li>
+      <span class="tick" aria-hidden="true">✓</span>
+      <span>
+        <span class="what">כרטיס חכם וקורא כרטיסים</span>
+        <span class="why">הכרטיס של לשכת עורכי הדין, בקורא USB מחובר. הכרטיס נבדק על
+        ACR40T, דרך ספק המפתחות של ווינדוס.</span>
+      </span>
+    </li>
+    <li>
+      <span class="tick" aria-hidden="true">✓</span>
+      <span>
+        <span class="what">מנהל ההתקן של הקורא מותקן</span>
+        <span class="why">אם הכרטיס מופיע ב"ניהול תעודות" של ווינדוס — הכול מוכן. אם לא,
+        התקינו קודם את התוכנה שהגיעה עם הקורא.</span>
+      </span>
+    </li>
+    <li>
+      <span class="tick" aria-hidden="true">✓</span>
+      <span>
+        <span class="what">רכיב WebView2 של מיקרוסופט</span>
+        <span class="why">מותקן מראש בכל ווינדוס 11 וברוב מחשבי ווינדוס 10. אם הוא חסר,
+        התוכנה תאמר זאת במפורש בהפעלה הראשונה ותפנה להתקנה.</span>
+      </span>
+    </li>
+    <li>
+      <span class="tick" aria-hidden="true">✓</span>
+      <span>
+        <span class="what">קוד הכרטיס (PIN)</span>
+        <span class="why">תתבקשו להזין אותו פעמיים בכל סנכרון. זה מכוון, וההסבר בהמשך.</span>
+      </span>
+    </li>
+  </ul>
+
+  <div class="note info">
+    <span class="note-title">אין צורך בהרשאות מנהל</span>
+    <p>
+      התוכנה מותקנת בתיקיית המשתמש שלכם ולא ב‑Program Files. אין דיאלוג של בקרת חשבון
+      משתמש, ואין צורך במחלקת מחשוב.
+    </p>
+  </div>
+
+  <h2>ההתקנה</h2>
+
+  <ol class="steps">
+
+    <li class="step">
+      <h3>הורידו את הקובץ</h3>
+      <p>
+        פתחו את
+        <a href="https://github.com/zomer-g/ahabal-releases/releases/latest">עמוד השחרורים</a>
+        ותחת <strong>Assets</strong> הורידו את
+        <code>ahabal-0.1.1-win-x64.zip</code>.
+      </p>
+      <p>
+        שני הקבצים האחרים שם — <code>manifest.json</code> ו‑<code>manifest.json.sig</code> —
+        משמשים את התוכנה עצמה כדי לזהות גרסאות חדשות. אין צורך להוריד אותם.
+      </p>
+    </li>
+
+    <li class="step">
+      <h3>שחררו את החסימה, ואז חלצו</h3>
+      <p>
+        ווינדוס מסמן כל קובץ שהורד מהאינטרנט, והסימון עובר לכל קובץ שנחלץ מתוכו. לחצו על
+        קובץ ה‑ZIP <strong>לחיצה ימנית → מאפיינים</strong>, סמנו <strong>בטל חסימה</strong>
+        בתחתית החלון, ואשרו. רק אחר כך חלצו.
+      </p>
+      <p>
+        חלצו לאן שנוח — תיקיית ההורדות בסדר גמור. <strong>אין צורך לבחור מקום נכון:</strong>
+        אם התוכנה תגלה שהיא רצה מתיקייה שמתרוקנת, היא תציע בעצמה לעבור למקום קבוע ותעשה
+        זאת בלחיצה אחת.
+      </p>
+    </li>
+
+    <li class="step">
+      <h3>הפעילו, ואשרו את אזהרת ווינדוס</h3>
+      <p>
+        לחצו לחיצה כפולה על <code>AhabalHaMishpat.exe</code>. בהפעלה הראשונה ווינדוס יציג
+        מסך כחול: <strong>"Windows protected your PC"</strong>.
+      </p>
+      <p>לחצו <strong>More info</strong> ואז <strong>Run anyway</strong>.</p>
+      <div class="note warn">
+        <span class="note-title">למה האזהרה הזו מופיעה</span>
+        <p>
+          קובץ ההרצה אינו חתום בתעודת חתימת קוד מסחרית, ולכן ווינדוס אינו מזהה את המפרסם.
+          זו אמירה על היעדר תעודה בתשלום — לא על תוכן הקובץ. ההודעה תיעלם לאחר שהקובץ
+          יורץ מספיק פעמים במחשבים רבים, או כשתירכש תעודה.
+        </p>
+      </div>
+      <p>
+        קיצורי הדרך נוצרים בשלב הבא, כשהתוכנה מעבירה את עצמה למקום קבוע.
+      </p>
+    </li>
+
+    <li class="step">
+      <h3>עברו את אשף ההפעלה הראשונה</h3>
+      <p>
+        שלושה מסכים, וכל אחד מהם כבר מגיע עם התשובה שנכונה לרובכם.
+        <strong>מי שלוחץ "המשך" בלי לקרוא מקבל התקנה תקינה</strong> — זו הייתה מטרת התכנון.
+        הכפתור המשני שלצדו הוא שם רק למי שרוצה לשנות.
+      </p>
+      <ul>
+        <li>
+          <strong>מסך 1 — היכן הכול יישמר.</strong> אם התוכנה רצה מתיקיית ההורדות, כאן היא
+          תציע להעביר את עצמה למקום קבוע וליצור קיצורי דרך. בנפרד מזה, כאן נקבע גם היכן
+          יישמרו התיקים והמסמכים — ברירת המחדל היא תיקייה מקומית במחשב, ואפשר לבחור מקום
+          אחר, למשל כונן מוצפן.
+        </li>
+        <li>
+          <strong>מסך 2 — הכרטיס.</strong> על הכרטיס יש בדרך כלל שתי תעודות שנראות זהות
+          לחלוטין ורק אחת מהן מתאימה לחיבור. התוכנה מזהה את הנכונה ובוחרת אותה לבד; אם
+          תבחרו בשנייה, היא תחסום אותה ותסביר למה. מספר הזהות נקרא מהתעודה ואין מה להקליד.
+        </li>
+        <li>
+          <strong>מסך 3 — משיכת רשימת התיקים.</strong> כאן יתבקש הקוד, פעמיים, כמוסבר למטה.
+        </li>
+      </ul>
+      <p>
+        בסיום התוכנה מתחילה למשוך את תוכן התיקים ברקע ופותחת את רשימת התיקים. אפשר לסיים
+        גם בלי למשוך עכשיו, ואפשר לדלג על האשף כולו ולהגדיר הכול מאוחר יותר בהגדרות.
+      </p>
+    </li>
+
+  </ol>
+
+  <h2>שתי בקשות הקוד</h2>
+  <p>
+    בכל סנכרון תתבקשו להזין את קוד הכרטיס <strong>פעמיים</strong>. זו אינה תקלה ואינה
+    משהו שאפשר לתקן.
+  </p>
+  <p>
+    שני לקוחות נפרדים ניגשים לנט המשפט: התוכנה עצמה, לממשק בתי תוכנה, ומנוע הדפדפן בתהליך
+    משלו, לאתר. הכרטיס הזה עובר דרך ספק המפתחות של מיקרוסופט ולא דרך מידלוור ששומר קוד
+    במטמון, ולכן <strong>כל לחיצת יד מבקשת קוד בנפרד</strong>.
+  </p>
+  <p>
+    מה שכן נעשה: שתי הבקשות מרוכזות בתחילת הסנכרון זו לצד זו, האיסוף רץ פעם אחת בהפעלה
+    ולא פעם לכל תיק, ואפשר לכבות את החלק השני בהגדרות — במחיר שמות התיקים והדיונים
+    העתידיים, שרק האתר מוסר.
+  </p>
+
+  <div class="note stop">
+    <span class="note-title">התוכנה לעולם לא תזין את הקוד עבורכם</span>
+    <p>
+      היא אינה קוראת אותו, אינה שומרת אותו ואינה ממלאת את הדיאלוג. היא רק מוודאת שהחלון
+      נפתח במסך הנכון ובחזית, כדי שלא יתחבא מאחורי חלונות אחרים.
+    </p>
+  </div>
+
+  <h2>לנסות בלי כרטיס</h2>
+  <p>
+    בתיקיית ההתקנה יש קובץ <code>demo-mode.cmd</code>. הרצתו פותחת את התוכנה עם נתוני
+    דוגמה: כל מסך לחיץ, בלי כרטיס, בלי רשת, ובתיקיית נתונים נפרדת משלה. מצב ההדגמה
+    <strong>אינו נוגע בתיקים האמיתיים</strong> ואינו פונה לשום שרת — גם לא לבדיקת עדכונים.
+  </p>
+
+  <h2>עדכונים</h2>
+  <p>
+    התוכנה בודקת פעם ביום, בעלייתה, אם פורסמה גרסה חדשה. אם יש — היא מורידה אותה ברקע
+    ומתקינה אותה בהפעלה הבאה. גרסה מותקנת רק אם החתימה עליה תואמת למפתח שמוטבע בתוכנה,
+    ולעולם לא מותקנת גרסה ישנה יותר מזו שכבר יש.
+  </p>
+  <p>
+    <strong>בכל פנייה לשרת מופיעה הודעה בראש המסך</strong> עם הכתובת שאליה היא פונה, וכל
+    פנייה נרשמת בקובץ טקסט רגיל שאפשר לקרוא גם בלי התוכנה:
+  </p>
+  <pre><code>%LOCALAPPDATA%\Ahabal\updates\access.log</code></pre>
+  <p>
+    הרישום מוצג במלואו במסך ההגדרות, לצד מתג שמכבה את הבדיקה האוטומטית לגמרי. הבדיקה
+    שולחת בקשה לשתי כתובות קבועות ותו לא — בלי עוגיות, בלי מזהה, ובלי דבר שקשור לכרטיס
+    או לתיקים.
+  </p>
+
+  <h2>איפה נשמר המידע</h2>
+  <p>
+    כברירת מחדל תחת <code>%LOCALAPPDATA%\Ahabal</code> — מקומי למשתמש שלכם, ובמכוון לא
+    בתיקייה שמסתנכרנת לענן. ההגדרות, רשימת התיקים והאינדקסים מוצפנים במפתח של חשבון
+    המשתמש שלכם בווינדוס.
+  </p>
+  <p>
+    <strong>המיקום הזה אינו קשור למקום שבו יושבת התוכנה.</strong> גם אם קובץ ההרצה נשאר
+    בתיקיית ההורדות, התיקים לא יישמרו שם. אפשר לבחור מיקום אחר במסך הראשון של האשף — הבחירה
+    נשמרת בקובץ <code>location.txt</code> שיושב תמיד במיקום ברירת המחדל, ונכנסת לתוקף
+    בהפעלה הבאה.
+  </p>
+  <div class="note info">
+    <span class="note-title">מסמכי הארכיון נשמרים גלויים — וזו החלטה</span>
+    <p>
+      הפואנטה של ארכיון היא לפתוח את המסמכים בכל קורא PDF, בלי רשת ובלי התוכנה הזו, גם
+      בעוד חמש שנים. מכיוון שמדובר בחומר חסוי, <strong>הצפנת דיסק מלאה (BitLocker) היא
+      ההגנה הנכונה</strong> לתיקייה הזו. מי שמעדיף לא להחזיק עותק מקומי פשוט אינו מפעיל
+      את השמירה בהגדרות.
+    </p>
+  </div>
+
+  <h2>כשמשהו לא עובד</h2>
+  <div class="scroller">
+    <table>
+      <caption class="table-note">
+        אם מסך תיק נראה ריק, שווה לפתוח את <code>%LOCALAPPDATA%\Ahabal\logs\portal.log</code> — שורה לכל צעד באיסוף.
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">מה רואים</th>
+          <th scope="col">מה זה ומה עושים</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">"לא נמצא רכיב WebView2"</th>
+          <td>התקינו את <strong>Microsoft Edge WebView2 Runtime</strong> מאתר מיקרוסופט והפעילו שוב.</td>
+        </tr>
+        <tr>
+          <th scope="row">"התעודה שנבחרה היא תעודת חתימה בלבד"</th>
+          <td>נבחרה התעודה הלא נכונה מהכרטיס. בהגדרות, בחרו את זו המסומנת <strong>"מתחברת לנט המשפט"</strong>.</td>
+        </tr>
+        <tr>
+          <th scope="row">"טרם נבחרה תעודה"</th>
+          <td>הכרטיס אינו מחובר, או שהאשף דולג. חברו את הקורא ובחרו תעודה בהגדרות.</td>
+        </tr>
+        <tr>
+          <th scope="row">התוכנה נפתחת ונסגרת מיד</th>
+          <td>ברוב המקרים הקובץ עדיין חסום. לחיצה ימנית על ה‑ZIP המקורי → מאפיינים → בטל חסימה, וחלצו מחדש.</td>
+        </tr>
+        <tr>
+          <th scope="row">תיק אומר "לא ניתן לעדכן"</th>
+          <td>שני המקורות סירבו למסור אותו. הסיבה מופיעה תחת ההודעה — לרוב הרשאה חסרה בנט המשפט, לא תקלה בתוכנה.</td>
+        </tr>
+        <tr>
+          <th scope="row">"פורט 8714 תפוס"</th>
+          <td>נוגע רק לשיתוף נתונים עם תוכנות אחרות, שכבוי כברירת מחדל. בחרו פורט אחר בהגדרות או התעלמו.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <hr>
+  <p class="footnote">
+    התוכנה עומדת בתקן נגישות WCAG 2.1 ברמה AAA: ניגודיות 7:1 לפחות בכל צירוף, ערכת
+    ניגודיות גבוהה, שלוש רמות הגדלת טקסט, וניווט מלא במקלדת. ההגדרות במסך ההגדרות.
+  </p>
+
+</div>
+</div>
+
+</body>
+</html>

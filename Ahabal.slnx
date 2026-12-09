@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Ahabal.Core/Ahabal.Core.csproj" />
+    <Project Path="src/Ahabal.Server/Ahabal.Server.csproj" />
+    <Project Path="src/Ahabal.Shell/Ahabal.Shell.csproj" />
+    <Project Path="src/Ahabal.Updater/Ahabal.Updater.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ahabal.Core.Tests/Ahabal.Core.Tests.csproj" />
+  </Folder>
+</Solution>

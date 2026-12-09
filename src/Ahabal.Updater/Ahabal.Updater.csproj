@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The update helper: the one executable an update ever asks to run as administrator.
+
+    Compiled ahead of time to native code, and that is the whole point of it existing
+    (docs/SECURITY-AUDIT.md, S2). The application is a .NET single-file bundle, and such a
+    bundle takes part of its start-up from places the user controls: native libraries it
+    extracts to the user's temporary folder, and runtime switches in the environment
+    (DOTNET_STARTUP_HOOKS, CORECLR_PROFILER_PATH) that load code before Main. A native
+    executable has no runtime to configure, extracts nothing, and loads nothing that is not
+    beside it in Program Files.
+
+    It does not reference Ahabal.Core. It compiles the five files the elevated step needs,
+    each of which depends on nothing but the base library — so what it trusts is exactly the
+    code below, and the keys in ReleaseKeys.cs.
+
+    Building it needs the NativeAOT toolchain on the release machine: the "Desktop
+    development with C++" workload of Visual Studio (or the Build Tools). release.ps1 stops
+    with that message when it is missing.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Ahabal.Updater</RootNamespace>
+    <AssemblyName>AhabalUpdater</AssemblyName>
+    <!-- No console window: it runs behind the approval prompt and its only output is an
+         exit code, which the application that started it turns into words. -->
+    <OutputType>WinExe</OutputType>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <StartupHookSupport>false</StartupHookSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+    <!-- Leaves out what only the application needs: see ElevatedUpdate.LoadDependencies. -->
+    <DefineConstants>$(DefineConstants);AHABAL_UPDATER</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Ahabal.Core\Updates\ElevatedUpdate.cs" Link="Shared\ElevatedUpdate.cs" />
+    <Compile Include="..\Ahabal.Core\Updates\ManifestSignature.cs" Link="Shared\ManifestSignature.cs" />
+    <Compile Include="..\Ahabal.Core\Updates\ReleaseKeys.cs" Link="Shared\ReleaseKeys.cs" />
+    <Compile Include="..\Ahabal.Core\Updates\ReleaseManifest.cs" Link="Shared\ReleaseManifest.cs" />
+    <Compile Include="..\Ahabal.Core\Updates\PackageArchive.cs" Link="Shared\PackageArchive.cs" />
+    <Compile Include="..\Ahabal.Core\Updates\InstallMirror.cs" Link="Shared\InstallMirror.cs" />
+  </ItemGroup>
+</Project>

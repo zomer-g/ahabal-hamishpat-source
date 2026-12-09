@@ -1,0 +1,31 @@
+# Repository rules on top of gitleaks' defaults.
+#
+# The repo must never carry a real Israeli ID number (ת"ז). Gitleaks' default rules know
+# nothing about them, so one sat in the code and tests unnoticed (docs/SECURITY-AUDIT.md, S11).
+# This rule finds a nine-digit number in the places an ID number is written: after ת"ז / ת.ז.,
+# and in the certificate forms "ID_", "O=25-" and "SERIALNUMBER=01 ". Test data uses the
+# synthetic numbers allowed below; any other number in those places fails CI.
+#
+# A test in IdNumberHygieneTests checks the same thing, with the checksum, on every build.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "israeli-id-number"
+description = "Israeli ID number (ת\"ז) in an ID context"
+regex = '''(?:ת["\\]{0,2}ז|ת\.ז\.?|תעודת זהות|ID_|O=25-|SERIALNUMBER=01 )\s*[:\-]?\s*`?(\d{9})\b'''
+secretGroup = 1
+keywords = ["ת\"ז", "ת\\\"ז", "ת.ז", "תעודת זהות", "id_", "o=25-", "serialnumber=01"]
+
+[rules.allowlist]
+# Synthetic numbers that pass the checksum and belong to nobody, used throughout the tests.
+regexes = ['''^(111111118|222222226|123456782|000000018|123456789|000000000)$''']
+regexTarget = "secret"
+
+[allowlist]
+description = "Commits from before the rule, whose numbers were removed in the change that added it"
+commits = [
+  "316defb44808543853ff25e86833b08325f92bc6",
+  "beb59c100509681d9ca6651c48b239ad3809eb60",
+]

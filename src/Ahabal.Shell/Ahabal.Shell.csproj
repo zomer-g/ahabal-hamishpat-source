@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Ahabal.Shell</RootNamespace>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <!-- For the notification-area icon only. A WinRT toast would need an
+         AppUserModelID and a registered Start-menu shortcut; this package is a
+         portable zip that may be run from anywhere, so it has neither. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WFO0003 tells WinForms applications to declare DPI awareness in code rather than in
+         the manifest. This is a WPF application: the manifest is where WPF wants it, and
+         WinForms is present only for the notification-area icon. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <AssemblyName>AhabalHaMishpat</AssemblyName>
+    <!-- WPF + System.Security.Cryptography.Xml do not trim safely. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- DOTNET_STARTUP_HOOKS is ignored. A hook is code the environment names and the
+         runtime loads before Main; nothing this application does needs one, and an
+         installation from before the update helper still elevates this executable
+         (docs/SECURITY-AUDIT.md, S2). -->
+    <StartupHookSupport>false</StartupHookSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- UseWindowsForms adds System.Windows.Forms to the implicit usings for the whole
+         project, and this is a WPF application: Application, MessageBox, Clipboard and
+         several more then mean two different things in every file. One file wants WinForms
+         (WatchNotifier, for the notification-area icon) and it says so itself. -->
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Ahabal.Core\Ahabal.Core.csproj" />
+    <ProjectReference Include="..\Ahabal.Server\Ahabal.Server.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The Vite build writes here; it is gitignored and rebuilt on every publish. -->
+    <Content Include="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Demo-mode fixtures, so the app is fully clickable with no card. -->
+    <Content Include="$(MSBuildThisFileDirectory)..\..\tests\fixtures\*.xml" CopyToOutputDirectory="PreserveNewest" LinkBase="fixtures" />
+    <Content Include="$(MSBuildThisFileDirectory)..\..\tests\fixtures\*.json" CopyToOutputDirectory="PreserveNewest" LinkBase="fixtures" />
+  </ItemGroup>
+
+  <Target Name="BuildWeb" BeforeTargets="BeforeBuild" Condition="!Exists('wwwroot\index.html')">
+    <Message Importance="high" Text="wwwroot is empty — run: npm ci &amp;&amp; npm run build --prefix web" />
+  </Target>
+</Project>
