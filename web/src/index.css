@@ -1,0 +1,1935 @@
+/* ==========================================================================
+   אהבל המשפט — design system
+   Ported from גרסאות לעם (over.org.il): the "לעם family" palette, Rubik/Heebo,
+   8px radii, and the same component vocabulary.
+
+   Two deliberate departures, both required by WCAG 2.1 AAA:
+     1. An AAA token layer (--link, --text-muted, badge text, --danger-text)
+        overrides the OVER values that fall short of 7:1 on the #F6F6F6 page
+        background. The brand ramp itself is untouched.
+     2. Interactive elements get min 44x44px (SC 2.5.5). OVER's buttons are ~34px.
+
+   Every ratio asserted in a comment here is enforced by scripts/contrast-lint.mjs.
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  /* --- לעם family canonical palette — verbatim from over.org.il --- */
+  --primary-50:  #E8F5F9;
+  --primary-100: #CCEBF3;
+  --primary-200: #9CD9EA;
+  --primary-300: #68C4DE;
+  --primary-400: #38AED0;
+  --primary-500: #1094B8;
+  --primary-600: #0A7A9A;
+  --primary-700: #06607C;  /* button fill; white on it = 7.07:1 */
+  --primary-800: #044E66;  /* header bg, hero start; 9.18:1 on white */
+  --primary-900: #003647;  /* footer bg */
+
+  --primary: var(--primary-800);
+  --primary-dark: var(--primary-900);
+  --primary-light: var(--primary-700);
+
+  --bg: #F6F6F6;
+  --surface: #ffffff;
+  --text: #111827;          /* 16.41:1 on --bg */
+  --border: #E5E7EB;
+
+  /* --- AAA layer: text colours that clear 7:1 on --bg, not just on white --- */
+  --text-muted: #374151;    /* 9.54:1 on --bg. OVER's #4B5563 is 6.99:1 — fails. */
+  --link: var(--primary-800);        /* 8.50:1 on --bg. --primary-700 is 6.54:1 — fails. */
+  --link-hover: var(--primary-900);  /* 12.00:1 on --bg */
+  --on-surface-accent: var(--primary-800);
+
+  /* Status fills stay as OVER has them; the matching *text* colours are darkened. */
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger:  #ef4444;
+  --success-bg: #dcfce7;
+  --warning-bg: #fef9c3;
+  --danger-bg:  #fee2e2;
+  --success-text: #14532d;  /* 8.30:1 on --success-bg. OVER's #166534 is 6.49:1 — fails. */
+  --warning-text: #713f12;  /* 8.07:1 on --warning-bg */
+  --danger-text:  #7f1d1d;  /* 8.20:1 on --danger-bg. OVER's #991b1b is 6.80:1 — fails. */
+
+  --radius: 8px;
+  --radius-sm: 6px;
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
+
+  /* SC 2.5.5 Target Size (Enhanced) */
+  --target-min: 44px;
+  /* SC 1.4.8: user-selectable text scale, applied via [data-text-scale] */
+  --text-scale: 1;
+}
+
+/* SC 1.4.8 Visual Presentation — user-selectable presentation.
+   The whole sheet is token-driven, so a scheme is just a token override. */
+:root[data-theme="high-contrast"] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --text: #000000;
+  --text-muted: #1f2937;
+  --border: #000000;
+  --link: #00343f;
+  --link-hover: #000000;
+}
+
+:root[data-text-scale="125"] { --text-scale: 1.25; }
+:root[data-text-scale="150"] { --text-scale: 1.5; }
+
+html {
+  font-size: calc(100% * var(--text-scale));
+}
+
+body {
+  font-family: 'Rubik', 'Heebo', 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;   /* SC 1.4.8 requires at least 1.5 */
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  text-align: start;  /* SC 1.4.8 forbids justified text — tempting for Hebrew, not allowed */
+}
+
+/* --- Prose measure: SC 1.4.8 caps line length at 80 characters --- */
+.prose { max-inline-size: 70ch; }
+
+/* --- Headings: OVER defines none globally, so they are defined here --- */
+h1 { font-size: 1.75rem; font-weight: 700; line-height: 1.25; }
+h2 { font-size: 1.375rem; font-weight: 600; line-height: 1.3; }
+h3 { font-size: 1.125rem; font-weight: 600; line-height: 1.4; }
+h4 { font-size: 1rem; font-weight: 600; }
+h1, h2, h3, h4 { color: var(--text); text-wrap: balance; }
+p + p { margin-block-start: 1.5em; }   /* SC 1.4.8: paragraph spacing at least 1.5x line height */
+
+a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+a:hover { color: var(--link-hover); }
+
+/* --- Focus: SC 2.4.11/2.4.13 (WCAG 2.2) want a thick, unambiguous ring --- */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* --- Controls --- */
+button {
+  cursor: pointer;
+  border: none;
+  border-radius: var(--radius);
+  padding: 0.5rem 1.25rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  font-family: inherit;
+  /* SC 2.5.5 Target Size (Enhanced): 44x44 minimum. OVER's buttons land at ~34px. */
+  min-block-size: var(--target-min);
+  min-inline-size: var(--target-min);
+  transition: background 0.2s, opacity 0.2s, box-shadow 0.2s;
+}
+
+.btn-primary { background: var(--primary-800); color: #fff; }   /* 9.18:1 */
+.btn-primary:hover { background: var(--primary-900); }
+.btn-secondary {
+  background: transparent;
+  color: var(--link);
+  border: 2px solid var(--link);
+}
+.btn-secondary:hover { background: var(--primary-50); }
+
+input, select, textarea {
+  border: 1px solid var(--text-muted);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+  font-family: inherit;
+  inline-size: 100%;
+  min-block-size: var(--target-min);
+  color: var(--text);
+  background: var(--surface);
+}
+input:focus, select:focus, textarea:focus {
+  outline: 3px solid var(--link);
+  outline-offset: 1px;
+}
+input[type="checkbox"], input[type="radio"] {
+  inline-size: 1.25rem;
+  min-block-size: 1.25rem;
+  block-size: 1.25rem;
+  padding: 0;
+}
+label { display: block; margin-block-end: 0.25rem; font-weight: 500; }
+
+/* --- Layout --- */
+/* inline-size: 100% is load-bearing, not belt-and-braces.
+   #main-content is this class *and* a flex item of #root. An auto cross-axis margin turns
+   off `align-self: stretch`, so the item fell back to fit-content sizing — whose floor is
+   its min-content, which a table sets from its widest un-wrappable header. The result: the
+   main column grew past the window, .table-scroll never had anything to scroll, and the
+   whole page scrolled sideways instead. An explicit width restores the intent — fill the
+   space, cap at 1200, centre — and gives the overflow container something to clamp to.
+   It only appeared at a large text scale in a narrow window, which is precisely the
+   combination SC 1.4.4 and 1.4.10 exist for. */
+.container {
+  inline-size: 100%;
+  /* 1440 since the case list became a table: at 1200, with the hearings beside it, the
+     table's columns were narrower than its content and the whole list scrolled sideways.
+     Reading text is held to its own measure by .prose, so wider only gives the tables room. */
+  max-inline-size: 1440px;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+#main-content { flex: 1; min-inline-size: 0; padding-block: 1.5rem 2.5rem; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  box-shadow: var(--shadow-sm);
+}
+
+/* --- Chrome: navbar / footer, mirroring over.org.il --- */
+/* The whole top strip sticks, navbar and freshness banner together.
+   Sticky belongs on the header rather than on the navbar inside it: a sticky element can
+   only travel within its own parent, and <header> is exactly as tall as the navbar — so
+   the navbar had nowhere to stick to and scrolled away with it, while the banner (a
+   sibling, offset by the navbar's height) stayed behind and floated over the page with a
+   gap above it where the navbar used to be. One sticky container removes both the bug and
+   the hard-coded offset that depended on the navbar's exact height. */
+/* A class, not the bare element. `header` matched every <header> on the page — including
+   the one inside each hearing card — so every card's date-and-status line stuck to the top
+   of the window and, sharing this z-index while coming later in the document, painted over
+   the navbar and the freshness banner. What the reader saw was a hearing's time and status
+   floating in the middle of the app's own top strip, changing as they scrolled. */
+.app-header { position: sticky; inset-block-start: 0; z-index: 50; }
+.navbar { background: var(--primary-800); padding: 0.75rem 0; }
+.navbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.navbar .nav-link {
+  color: #fff;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+}
+.navbar .nav-link:hover { background: rgba(255, 255, 255, 0.15); text-decoration: underline; }
+.navbar .nav-link[aria-current="page"] { background: rgba(255, 255, 255, 0.22); text-decoration: underline; }
+.navbar :focus-visible { outline-color: #fff; }
+.brand { color: #fff; font-weight: 700; font-size: 1.05rem; text-decoration: none; display: inline-flex; align-items: center; gap: 0.5rem; }
+
+.footer { background: var(--primary-900); color: var(--primary-100); padding: 1.5rem 0; }
+.footer a { color: #fff; }
+.footer :focus-visible { outline-color: #fff; }
+
+/* --- Skip link (same behaviour as over.org.il) --- */
+.skip-link {
+  position: absolute;
+  inset-block-start: -60px;
+  inset-inline-start: 0;
+  background: var(--primary-800);
+  color: #fff;
+  padding: 0.75rem 1.25rem;
+  z-index: 100;
+  text-decoration: none;
+}
+.skip-link:focus { inset-block-start: 0; }
+
+.sr-only {
+  position: absolute !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* --- Bidi: case numbers and IDs inside Hebrew text must not reorder --- */
+bdi, .num { unicode-bidi: isolate; }
+
+/* --- SC 2.3.3 Animation from Interactions --- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* ==========================================================================
+   Components
+   ========================================================================== */
+
+/* --- Breadcrumbs (SC 2.4.8 Location) --- */
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  font-size: 0.875rem;
+  margin-block-end: 1rem;
+}
+.breadcrumbs li + li::before {
+  content: "‹";
+  margin-inline-end: 0.5rem;
+  color: var(--text-muted);
+}
+.breadcrumbs [aria-current="page"] { color: var(--text-muted); }
+
+/* --- Tables --- */
+.table-scroll {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+table { width: 100%; border-collapse: collapse; }
+caption { text-align: start; }
+th, td {
+  text-align: start;
+  padding: 0.75rem;
+  vertical-align: top;
+  border-block-end: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+thead th {
+  background: var(--primary-50);
+  font-weight: 600;
+  border-block-end: 2px solid var(--border);
+  white-space: nowrap;
+}
+tbody tr:last-child th, tbody tr:last-child td { border-block-end: none; }
+tbody th { font-weight: 500; }
+
+/* --- Tabs --- */
+.tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-block-end: 2px solid var(--border);
+  margin-block: 1.5rem 0;
+}
+.tab {
+  background: transparent;
+  color: var(--link);
+  border-radius: var(--radius) var(--radius) 0 0;
+  /* A 3px transparent edge reserves the space the selected state fills, so selecting a
+     tab never reflows the strip. */
+  border-block-end: 3px solid transparent;
+  margin-block-end: -2px;
+}
+.tab:hover { background: var(--primary-50); }
+.tab.is-selected {
+  background: var(--surface);
+  border-block-end-color: var(--link);
+  font-weight: 600;
+}
+.tabpanel { padding-block-start: 1.5rem; }
+/* The panel is focusable so panel-only content is reachable; the ring would otherwise
+   read as an error, so it only shows for keyboard users. */
+.tabpanel:focus { outline: none; }
+.tabpanel:focus-visible { outline: 3px solid var(--link); outline-offset: 4px; }
+
+/* --- States --- */
+.empty-state,
+.loading-state {
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+}
+.error-state {
+  padding: 1rem 1.25rem;
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-text);
+  border-radius: var(--radius);
+}
+
+/* --- Locked feature panel --- */
+.notice-locked {
+  padding: 1.5rem;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  /* Border, not just fill: SC 1.4.1 forbids colour as the only indicator, and the heading
+     text carries the meaning regardless. */
+  border: 1px solid var(--warning-text);
+  border-inline-start: 6px solid var(--warning-text);
+  border-radius: var(--radius);
+}
+.notice-locked h2 { color: var(--warning-text); margin-block-end: 0.75rem; }
+.notice-fallback {
+  margin-block-start: 1.25rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--warning-text);
+}
+.notice-locked a { color: var(--warning-text); }
+
+/* --- Forms --- */
+.field { margin-block-end: 1.25rem; max-inline-size: 32rem; }
+.field-help {
+  margin-block-start: 0.35rem;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+.add-case-form { margin-block: 1.5rem; }
+input[aria-invalid="true"] { border: 2px solid var(--danger-text); }
+
+.btn-small {
+  padding-inline: 0.75rem;
+  font-size: 0.875rem;
+  /* Still 44px tall — SC 2.5.5 has no "but it is a small button" exemption. */
+}
+
+/* --- Document viewer --- */
+.doc-toolbar { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-block: 1rem; }
+.doc-toolbar .btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+  padding-inline: 1.25rem;
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+.doc-frame {
+  inline-size: 100%;
+  block-size: min(75vh, 900px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.text-muted { color: var(--text-muted); }
+
+/* --- Home: case cards --- */
+.case-cards {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  margin-block: 1rem;
+}
+.case-cards h3 { margin-block-end: 0.35rem; }
+
+/* --- Layout chain ---------------------------------------------------------
+   React mounts into #root, so #root is body's only flex child. Without this the
+   footer floats mid-page instead of sitting at the bottom of short screens. */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100vh;
+}
+
+/* --- Numbers must not break -----------------------------------------------
+   `overflow-wrap: anywhere` on table cells keeps long Hebrew titles from forcing a
+   horizontal scroll, but applied to a date it splits "06.05.2026" across two lines
+   as "06.05.202 / 6". A wrapped case number or date is a misread identifier, which
+   in this application is a correctness problem, not a cosmetic one. */
+.num,
+time,
+td .num,
+th .num {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* A path or a URL, which needs the same bidi isolation as a case number and the opposite
+   wrapping rule. `nowrap` is right for "12345-05-26" — a case number broken across two
+   lines is a case number misread — and wrong for a sixty-character file path, which then
+   pushes the whole page wider than the window and makes it scroll sideways. Seen only at
+   150% text in a narrow window, which is exactly where it matters most. */
+.num.is-path {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================================================
+   Calendar
+   Google Calendar's shape — a 7-column month grid, a today marker, event chips —
+   rendered in the לעם palette and at AAA contrast.
+   ========================================================================== */
+
+.cal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-block: 1.5rem 1rem;
+}
+.cal-nav, .cal-views { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.cal-period { margin-inline: auto; font-size: 1.25rem; }
+
+/* --- Month grid --- */
+.cal-grid {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+.cal-head, .cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.cal-colhead {
+  padding: 0.6rem 0.25rem;
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.875rem;
+  background: var(--primary-50);
+  border-block-end: 2px solid var(--border);
+}
+.cal-colhead abbr { text-decoration: none; }
+
+.cal-cell {
+  /* SC 2.5.5: a day cell is an activation target and gets the full 44px, which also
+     gives the grid the airy proportions of a desktop calendar. */
+  min-block-size: 5.5rem;
+  padding: 0.4rem;
+  border-inline-start: 1px solid var(--border);
+  border-block-start: 1px solid var(--border);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.cal-week:first-of-type .cal-cell { border-block-start: none; }
+.cal-cell:first-child { border-inline-start: none; }
+.cal-cell:hover { background: var(--primary-50); }
+.cal-cell:focus-visible {
+  outline: 3px solid var(--link);
+  /* Inset, not offset: an outward ring on a grid cell is clipped by its neighbours. */
+  outline-offset: -3px;
+}
+.cal-cell.is-outside .cal-daynum { color: var(--text-muted); opacity: 0.75; }
+.cal-cell[aria-selected="true"] { background: var(--primary-50); }
+
+/* Today is marked by a ring plus an sr-only "היום" label — never by colour alone (SC 1.4.1). */
+.cal-cell.is-today .cal-daynum {
+  background: var(--primary-800);
+  color: #fff;
+  border-radius: var(--radius-full);
+  inline-size: 1.9rem;
+  block-size: 1.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cal-daynum { font-weight: 600; font-size: 0.95rem; }
+.cal-dots { display: flex; align-items: center; gap: 0.2rem; flex-wrap: wrap; }
+.cal-dot {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--primary-800);
+}
+.cal-more { font-size: 0.75rem; color: var(--text-muted); }
+
+/* --- Week view --- */
+.cal-week-view {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+}
+.cal-daycol {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.85rem;
+}
+.cal-daycol.is-today { border-color: var(--primary-800); border-width: 2px; }
+.cal-daycol h3 { font-size: 0.95rem; margin-block-end: 0.5rem; }
+
+/* A day column in the week view is about 14rem wide, and a hearing card laid out for a wide
+   row does not fit in it: the label column ("בית משפט") and a case number that must not break
+   pushed the card out past the column's edge and over the next day. So inside a day column the
+   card is allowed to shrink, and each label sits above its value instead of beside it. */
+.cal-daycol { min-inline-size: 0; }
+.cal-daycol .sitting { padding: 0.65rem 0.75rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.cal-daycol .sitting-meta { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.cal-daycol .sitting-meta dd { margin-block-end: 0.3rem; }
+/* The list is a grid, and a grid track sizes to its widest item's min-content — which was the
+   source line under each card, kept on one line by nowrap. Measured on 13.9: a 221px column with
+   a 229px card in it. The track may shrink here, and the source line may wrap. */
+.cal-daycol .agenda-list { grid-template-columns: minmax(0, 1fr); }
+.cal-daycol .agenda-list > li { min-inline-size: 0; }
+.cal-daycol .source-badge.is-compact { white-space: normal; }
+
+/* Why the last download failed. Written by the collector, and it has carried whole addresses —
+   one unbroken word that pushed a narrow document column wider than the table. */
+.doc-problem { overflow-wrap: anywhere; }
+
+/* A document's attachments, under it in the same cell. */
+.doc-attachments { list-style: none; margin: 0.35rem 0 0; padding: 0; }
+.doc-attachments > li { margin-block: 0.15rem; }
+
+/* --- Agenda --- */
+.agenda-day {
+  margin-block: 1.5rem 0.5rem;
+  padding-block-end: 0.35rem;
+  border-block-end: 2px solid var(--border);
+}
+.agenda-list { list-style: none; display: grid; gap: 0.75rem; }
+.agenda-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  /* A leading rule rather than a fill: it reads as a calendar chip without relying on
+     colour to carry meaning. */
+  border-inline-start: 4px solid var(--primary-800);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
+}
+.agenda-time { font-weight: 600; }
+.agenda-title { margin-block-start: 0.15rem; }
+.agenda-today { color: var(--on-surface-accent); font-weight: 600; }
+.agenda-past { margin-block: 0.5rem 1rem; }
+
+.cal-views-label {
+  align-self: center;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-inline-end: 0.15rem;
+}
+
+/* What the filter is keeping off the screen. Stated plainly rather than as a warning: this
+   is the default state of the screen, and a permanent yellow alarm over a deliberate choice
+   teaches the reader to stop seeing it — including on the day it means something. */
+.cal-hidden {
+  margin-block: 0.75rem 0;
+  font-size: 0.9375rem;
+  color: var(--text-muted);
+}
+
+/* One hearing on one line.
+   The agenda was a stack of cards five lines tall, so a practice with a year of hearings
+   behind it scrolled for a screenful per appointment. Every field the card carried is still
+   here — time, status, case, court, judge, video, and when this was read off נט המשפט —
+   laid out across the row rather than down it: time, status and source hold the outer
+   columns and span both lines, the case and its details stack between them. */
+.agenda-rows { list-style: none; display: grid; gap: 0.4rem; }
+.agenda-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "time pill title source"
+    "time pill meta  source";
+  align-items: center;
+  gap: 0.1rem 0.85rem;
+  padding: 0.5rem 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  /* The same leading rule the cards used, carrying the same meaning. */
+  border-inline-start: 4px solid var(--primary-800);
+  border-radius: var(--radius);
+}
+.agenda-row.is-off {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--danger-text);
+  background: var(--bg);
+}
+.agenda-row-time { grid-area: time; font-weight: 600; font-size: 1.05rem; }
+/* Struck through, not merely greyed: a dimmed time is a contrast problem pretending to be
+   a status, and it fails at AAA anyway. */
+.agenda-row.is-off .agenda-row-time { text-decoration: line-through; }
+.agenda-row .sitting-pill { grid-area: pill; margin-inline-start: 0; }
+.agenda-row-title { grid-area: title; min-inline-size: 0; }
+.agenda-row-meta {
+  grid-area: meta;
+  min-inline-size: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+.agenda-row .source-badge { grid-area: source; }
+
+/* Reflow (SC 1.4.10): at 320px, or at 200% text, four columns cannot hold a court's name
+   and a judge's. The row becomes a stack rather than a horizontal scroll. */
+@media (max-width: 40rem) {
+  .agenda-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "time  pill"
+      "title title"
+      "meta  meta"
+      "source source";
+    align-items: start;
+    gap: 0.3rem 0.75rem;
+  }
+  .agenda-row .sitting-pill { justify-self: end; }
+}
+
+/* --- Sittings: the portal's own hearings ----------------------------------
+   A sitting that was cancelled or postponed must be distinguishable at a glance from one
+   that stands — that difference is a wasted trip to a courthouse, or a missed one. It is
+   carried three ways, because SC 1.4.1 forbids colour as the only one: a status pill that
+   spells out נט המשפט's own word, a struck-through time, and a dashed leading rule. */
+.cal-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin-block: 0.75rem 1rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+.cal-legend li { display: flex; align-items: center; gap: 0.4rem; }
+
+.cal-dot.is-off {
+  background: var(--surface);
+  border: 2px solid var(--danger-text);
+}
+
+.sitting {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  /* A leading rule rather than a fill: it reads as a calendar chip without leaning on
+     colour to carry the meaning. */
+  border-inline-start: 4px solid var(--primary-800);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
+}
+.sitting.is-off {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--danger-text);
+  background: var(--bg);
+}
+
+.sitting-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.sitting-time { font-weight: 600; font-size: 1.05rem; }
+/* Struck through, not merely greyed: a dimmed time is a contrast problem pretending to be
+   a status, and it fails at AAA anyway. */
+.sitting.is-off .sitting-time { text-decoration: line-through; }
+.sitting-title { margin-block-start: 0.35rem; }
+
+.sitting-pill {
+  margin-inline-start: auto;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-full);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sitting-pill.is-scheduled { background: var(--success-bg); color: var(--success-text); }
+.sitting-pill.is-held      { background: var(--primary-50); color: var(--on-surface-accent); }
+.sitting-pill.is-postponed { background: var(--warning-bg); color: var(--warning-text); }
+.sitting-pill.is-cancelled { background: var(--danger-bg);  color: var(--danger-text); }
+.sitting-pill.is-unknown   { background: var(--border);     color: var(--text); }
+
+.sitting-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 0.75rem;
+  margin-block-start: 0.5rem;
+  font-size: 0.9rem;
+}
+.sitting-meta dt { font-weight: 600; color: var(--text-muted); }
+
+.cal-daypanel {
+  margin-block-start: 1.25rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.cal-daypanel h3 { margin-block-end: 0.75rem; }
+
+/* --- Source notice --- */
+.notice-source {
+  padding: 1rem 1.25rem;
+  background: var(--primary-50);
+  border-inline-start: 4px solid var(--primary-800);
+  border-radius: var(--radius);
+  margin-block: 1rem;
+}
+
+/* --- Portal-sourced data ---
+
+   Everything read off the נט המשפט web page rather than returned by the API is marked.
+   The two are not equivalent — one is a contract, the other is a page that can be
+   redesigned without notice — and a lawyer relying on a hearing date is entitled to know
+   which told us.
+
+   The mark is text inside a bordered chip, never colour alone: SC 1.4.1 forbids colour as
+   the only carrier of meaning, and the label has to survive a screen reader and a
+   monochrome display alike. */
+.source-badge {
+  display: inline-block;
+  margin-block-start: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.8125rem;
+  color: var(--primary-800);
+  background: var(--primary-50);
+  border: 1px solid var(--primary-800);
+  border-radius: var(--radius);
+}
+/* On a row that repeats it, the badge sheds its box, its top margin and its emphasis.
+   Same words, still text and never colour alone (SC 1.4.1) — but a framed, accented chip on
+   every line of a list makes the architecture louder than the case, and which of two
+   internal systems supplied a hearing is not what a lawyer scanning a week is reading for.
+   Muted-on-surface and muted-on-page are both held to AAA by the contrast lint, so quieter
+   here never means harder to read. */
+.source-badge.is-compact {
+  margin-block-start: 0;
+  padding: 0;
+  color: var(--text-muted);
+  background: none;
+  border: 0;
+  white-space: nowrap;
+}
+
+/* The reason data on screen may not be current. Above the data, never instead of it:
+   hiding a stale list replaces "possibly out of date" with "nothing at all". */
+.notice {
+  padding: 1rem 1.25rem;
+  margin-block: 1rem;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border: 1px solid var(--warning-text);
+  border-inline-start: 6px solid var(--warning-text);
+  border-radius: var(--radius);
+}
+
+/* --- Keyboard help --- */
+.cal-help { margin-block-start: 1.5rem; }
+.cal-help summary {
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--link);
+  padding-block: 0.6rem;
+  min-block-size: var(--target-min);
+  display: flex;
+  align-items: center;
+}
+.cal-keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 1rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.cal-keys dt { font-weight: 600; white-space: nowrap; }
+.cal-keys dd { color: var(--text-muted); }
+
+@media (max-width: 640px) {
+  .cal-cell { min-block-size: 3.2rem; }
+  .cal-period { inline-size: 100%; margin-inline: 0; }
+}
+
+/* --- Submission wizard --- */
+.stepper ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  list-style: none;
+  margin-block: 1.5rem;
+}
+.stepper li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-muted);
+}
+.stepper .step-num {
+  inline-size: 1.8rem;
+  block-size: 1.8rem;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+/* Current and completed steps are marked by weight and border as well as colour, and
+   aria-current / an sr-only "(הושלם)" carry it to assistive tech (SC 1.4.1). */
+.stepper .is-current { color: var(--text); font-weight: 600; }
+.stepper .is-current .step-num { background: var(--primary-800); border-color: var(--primary-800); color: #fff; }
+.stepper .is-done { color: var(--link); }
+.stepper .is-done .step-num { border-color: var(--link); color: var(--link); }
+
+.wizard-step { margin-block: 1rem; }
+.wizard-step h2:focus { outline: none; }
+.wizard-step h2:focus-visible { outline: 3px solid var(--link); outline-offset: 4px; }
+.wizard-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-block-start: 1.5rem;
+  padding-block-start: 1.25rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.file-list { list-style: none; display: grid; gap: 0.5rem; margin-block: 0.75rem; }
+.file-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 0.85rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.review {
+  display: grid;
+  grid-template-columns: minmax(8rem, auto) 1fr;
+  gap: 0.6rem 1.25rem;
+  margin-block: 1.25rem;
+}
+.review dt { font-weight: 600; }
+.review dd ul { margin-inline-start: 1.25rem; }
+
+/* A decision already made, shown so it can be disagreed with.
+   Quieter than .confirm-box on purpose: that one is a gate before something irreversible,
+   this one is a default the reader may simply pass. Giving them the same weight is what
+   turned the setup wizard into a screen people clicked through without reading. */
+.review-box {
+  margin-block: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--primary-700);
+  border-radius: var(--radius);
+}
+.review-box .review { margin-block: 0 0.75rem; }
+.review-box .wizard-actions { margin-block-end: 0; }
+
+/* The last gate before an irreversible action. Given weight on purpose (SC 3.3.6). */
+.confirm-box {
+  margin-block: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--primary-50);
+  border: 2px solid var(--primary-800);
+  border-radius: var(--radius);
+}
+.confirm-label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  min-block-size: var(--target-min);
+}
+
+/* --- Disabled controls -----------------------------------------------------
+   Without this a disabled button is pixel-identical to an enabled one, so the
+   only feedback for "you cannot press this yet" is that nothing happens. The
+   contrast requirements exempt inactive controls, but being *distinguishable*
+   is not optional — and `disabled` alone already tells assistive tech. */
+button:disabled {
+  background: var(--border);
+  color: var(--text-muted);
+  border-color: var(--border);
+  cursor: not-allowed;
+  opacity: 1;
+}
+button:disabled:hover { background: var(--border); }
+
+/* --- Settings --- */
+.settings-section { margin-block: 1.25rem; }
+.settings-section h2 { margin-block-end: 0.75rem; }
+
+/* The update facts: label and value in two columns, stacking on a narrow window.
+   A description list rather than a table because these are four labelled values, not rows —
+   which is also what lets a screen reader read each label with its value. */
+.update-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin-block: 0.75rem 1rem;
+  font-size: 0.9375rem;
+}
+.update-facts dt { color: var(--text-muted); }
+.update-facts dd { margin: 0; }
+/* At 150% text in a narrow window the two columns no longer fit side by side, and the
+   value column collapses to its longest word. Stacked, it simply wraps. */
+@media (max-width: 32rem) {
+  .update-facts { grid-template-columns: 1fr; gap: 0 0; }
+  .update-facts dd { margin-block-end: 0.5rem; }
+}
+.save-status { margin-block-start: 0.75rem; color: var(--text-muted); min-block-size: 1.5rem; }
+
+/* --- Archive / sync --- */
+.archive-panel { margin-block: 1rem; }
+.sync-progress {
+  margin-block: 1.25rem;
+  padding: 1rem 1.25rem;
+  background: var(--primary-50);
+  border-inline-start: 4px solid var(--primary-800);
+  border-radius: var(--radius);
+}
+.sync-progress label { font-weight: 600; margin-block-end: 0.5rem; }
+.sync-progress progress {
+  inline-size: 100%;
+  block-size: 1.1rem;
+  margin-block-end: 0.6rem;
+}
+/* Native <progress> is inconsistently styled across engines; these give it the brand
+   colours in WebView2 without losing the semantics assistive tech relies on. */
+.sync-progress progress::-webkit-progress-bar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+}
+.sync-progress progress::-webkit-progress-value {
+  background: var(--primary-800);
+  border-radius: var(--radius-full);
+}
+.sync-failed { color: var(--danger-text); font-weight: 600; }
+.archive-panel details { margin-block-start: 1.25rem; }
+.archive-panel summary {
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--link);
+  min-block-size: var(--target-min);
+  display: flex;
+  align-items: center;
+}
+
+/* --- Document viewer --- */
+.doc-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.75rem;
+  background: var(--success-bg);
+  color: var(--success-text);
+  border: 1px solid var(--success-text);
+  border-radius: var(--radius-full);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+/* --- Freshness banner ------------------------------------------------------
+   Sits under the navbar, always visible while a case is open. Every state is
+   distinguished by wording and an icon as well as colour (SC 1.4.1), and the
+   strip is a polite live region so a sync completing is announced without
+   interrupting whatever the user is reading. */
+.freshness {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 1rem;
+  font-size: 0.9375rem;
+  border-block-end: 1px solid var(--border);
+  /* Not sticky itself — it rides along inside the sticky header above. */
+}
+.freshness-dot {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  font-weight: 700;
+  flex: none;
+}
+.freshness.is-local { background: var(--primary-50); color: var(--text); }
+.freshness.is-local .freshness-dot { background: var(--primary-800); color: #fff; }
+
+.freshness.is-working { background: var(--warning-bg); color: var(--warning-text); }
+.freshness.is-working .freshness-dot { background: var(--warning-text); color: #fff; }
+
+.freshness.is-done { background: var(--success-bg); color: var(--success-text); }
+.freshness.is-done .freshness-dot { background: var(--success-text); color: #fff; }
+
+.freshness.is-failed { background: var(--danger-bg); color: var(--danger-text); }
+.freshness.is-failed .freshness-dot { background: var(--danger-text); color: #fff; }
+
+/* Each band draws a line under itself so two stacked ones are two rows rather than one
+   block of colour. The last has none: the page content starts there. */
+.freshness + .freshness { border-block-start: 1px solid rgba(0, 0, 0, 0.10); }
+
+/* One shape for every band: a mark, the sentence, and any actions at the end.
+   The text takes the free space so the actions sit against the edge — before this each
+   action carried its own automatic margin, and two of them were pushed apart by the space
+   between them instead of sitting together. */
+.freshness-text { flex: 1 1 auto; min-inline-size: 0; }
+.freshness-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: none;
+  flex-wrap: wrap;
+}
+
+.freshness-action {
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+  border-radius: var(--radius);
+  padding: 0.35rem 0.85rem;
+  font-size: 0.875rem;
+  /* SC 2.5.5 still applies to a control tucked into a status strip. */
+  min-block-size: var(--target-min);
+}
+.freshness-action:hover { background: rgba(0, 0, 0, 0.06); }
+/* One of them is a link to the settings screen. Without this it renders as underlined text
+   inside a button-shaped border. */
+a.freshness-action {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.freshness-spin { animation: freshness-turn 1.4s linear infinite; }
+@keyframes freshness-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .freshness-spin { animation: none; } }
+
+/* --- Submission: drop zone -------------------------------------------------
+   A button, not a styled div: dragging is impossible from a keyboard, so the
+   same zone has to open the native picker on activation (SC 2.1.3, 2.5.7). */
+.dropzone {
+  inline-size: 100%;
+  min-block-size: 8rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 1.5rem;
+  background: var(--surface);
+  /* Dashed, so it reads as a target rather than a filled control. */
+  border: 2px dashed var(--text-muted);
+  border-radius: var(--radius);
+  color: var(--text);
+  text-align: center;
+  font-family: inherit;
+}
+.dropzone:hover { border-color: var(--link); background: var(--primary-50); }
+.dropzone.is-dragging {
+  border-color: var(--link);
+  border-style: solid;
+  background: var(--primary-50);
+}
+.dropzone:disabled { opacity: 0.7; cursor: progress; }
+.dropzone-icon { font-size: 1.75rem; line-height: 1; color: var(--link); }
+.dropzone-title { font-weight: 600; }
+.dropzone-hint { font-size: 0.875rem; color: var(--text-muted); }
+
+.file-list { list-style: none; display: grid; gap: 0.5rem; margin-block-start: 0.85rem; }
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.6rem 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--primary-800);
+  border-radius: var(--radius);
+}
+.file-name { font-weight: 500; overflow-wrap: anywhere; }
+.file-item .btn-secondary { margin-inline-start: auto; }
+
+/* --- Submission: one-screen form --- */
+.submit-form { margin-block: 1.5rem; display: grid; gap: 1.5rem; }
+.submit-form .field { margin-block-end: 0; max-inline-size: none; }
+.field-label { display: block; margin-block-end: 0.25rem; font-weight: 500; }
+
+/* Required is marked by the word as well as the asterisk — an asterisk alone is
+   a convention a screen reader does not announce. */
+.required-mark { color: var(--danger-text); font-weight: 700; }
+
+.optional-fields {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.optional-fields > summary {
+  cursor: pointer;
+  padding: 0.85rem 1rem;
+  font-weight: 600;
+  color: var(--link);
+  min-block-size: var(--target-min);
+  display: flex;
+  align-items: center;
+}
+.optional-fields[open] > summary { border-block-end: 1px solid var(--border); }
+.optional-fields > .field { padding: 1rem; }
+
+.submit-review {
+  border-block-start: 2px solid var(--border);
+  padding-block-start: 1.25rem;
+  display: grid;
+  gap: 1rem;
+}
+.checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+.checkbox-row input { margin-block-start: 0.2rem; }
+
+/* The motion export: a plain-text block the lawyer copies or saves.
+   A textarea rather than a styled <pre> because it is selectable and scrollable by
+   keyboard on every platform, which a block element is not. */
+.export-text {
+  inline-size: 100%;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  resize: vertical;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+
+/* ==========================================================================
+   The unified case file, the first run, and what is new.
+
+   These three replace the eight-tab case screen, the settings-first setup and the
+   dashboard that described the architecture. Everything below uses the tokens above and
+   nothing introduces a colour: every pair here is asserted in scripts/contrast-lint.mjs.
+   ========================================================================== */
+
+/* --- filters over the merged list -------------------------------------------------- */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block: 1.25rem 0.5rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* A toggle, not a link. aria-pressed carries the state; the fill only repeats it, because
+   colour may never be the sole carrier of meaning (SC 1.4.1). */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: var(--target-min);
+  padding: 0.4rem 0.9rem;
+  font-size: 0.9375rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+.chip:hover { background: var(--primary-50); border-color: var(--primary-800); }
+.chip.is-active {
+  color: #fff;
+  background: var(--primary-800);
+  border-color: var(--primary-800);
+  font-weight: 600;
+}
+.chip.is-active .num { color: #fff; }
+
+/* Not interactive: a label inside a heading or a list row. */
+.chip.is-static,
+.chip.is-count {
+  min-block-size: 0;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.8125rem;
+  cursor: default;
+}
+.chip.is-count {
+  color: #fff;
+  background: var(--primary-800);
+  border-color: var(--primary-800);
+}
+.chip.is-count .num { color: #fff; }
+
+.filter-search { margin: 0; min-inline-size: 16rem; flex: 1 1 16rem; }
+.filter-search label { display: block; }
+.filter-count { color: var(--text-muted); margin-block-end: 0.75rem; }
+
+/* A control that reads as a link because it navigates nothing but state. Kept a <button>
+   so it is announced as one and reachable the way a button is. */
+.link-button {
+  min-block-size: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--link);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.link-button:hover { color: var(--link-hover); }
+
+/* --- the merged case file ------------------------------------------------------------ */
+
+.timeline-table th[scope="row"] { font-weight: 600; }
+.timeline-table td { vertical-align: top; }
+
+/* The portal's own row, under the portal's own headers. Tinted so it reads as belonging to
+   the row above it rather than as another entry. */
+.timeline-detail-row > td {
+  background: var(--bg);
+  padding: 1rem 1.25rem;
+}
+.raw-row .review { margin-block: 0.75rem 0; }
+
+/* Which of the two systems said this, said quietly.
+   It was a bordered chip in a column of its own, and it was the loudest thing in the table —
+   the architecture shouting over the case. Now it is one muted line under the entry's name:
+   still a word and never colour alone (SC 1.4.1), still in every row, and at the
+   muted-on-surface pair the contrast lint holds to AAA. */
+.src-quiet {
+  display: inline-block;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+/* Which of the two systems said this. Text first: the mark is a word, and the fill only
+   repeats what the word already says. */
+.src {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  background: var(--surface);
+}
+.src-api {
+  color: var(--on-surface-accent);
+  background: var(--primary-50);
+  border-color: var(--primary-800);
+}
+
+.local-summary { margin-block-end: 0; }
+
+/* The local copy and the letterhead: still here, no longer a tab of their own. */
+.archive-details,
+.letterhead-details,
+.manage-cases {
+  margin-block-start: 2rem;
+}
+/* The CRM link sits under the case heading, so it opens upward into the metadata rather
+   than starting a new block two rems down. */
+/* The case's folder on this machine, one press away from the heading. */
+.case-folder { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-block: 0 1rem; }
+.case-folder .save-status { margin: 0; }
+.crm-link { margin-block: 0 1rem; }
+.crm-link > summary,
+.archive-details > summary,
+.letterhead-details > summary,
+.manage-cases > summary {
+  min-block-size: var(--target-min);
+  display: flex;
+  align-items: center;
+  padding: 0.6rem 0.25rem;
+  font-weight: 600;
+  color: var(--link);
+  cursor: pointer;
+}
+.crm-link > summary:hover,
+.archive-details > summary:hover,
+.letterhead-details > summary:hover,
+.manage-cases > summary:hover { color: var(--link-hover); }
+
+/* The arrow these rows lost to display:flex, which removes the native marker. Without it the
+   case list's management row read as a caption under the last card, and a lawyer looking for
+   "scan my identities" did not see that it opens (18.10). Drawn in the text colour, so it
+   needs no new contrast pair; points left in RTL when closed, down when open. */
+.crm-link > summary::before,
+.archive-details > summary::before,
+.letterhead-details > summary::before,
+.manage-cases > summary::before {
+  content: "◂";
+  display: inline-block;
+  inline-size: 1.25em;
+  flex: none;
+  transition: transform 0.15s;
+}
+.crm-link[open] > summary::before,
+.archive-details[open] > summary::before,
+.letterhead-details[open] > summary::before,
+.manage-cases[open] > summary::before { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) {
+  .crm-link > summary::before,
+  .archive-details > summary::before,
+  .letterhead-details > summary::before,
+  .manage-cases > summary::before { transition: none; }
+}
+.archive-details .archive-panel { margin-block-start: 0.75rem; }
+
+/* --- what is new --------------------------------------------------------------------- */
+
+.whats-new { border-inline-start: 6px solid var(--primary-800); }
+.whats-new-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.whats-new-head h2 { margin: 0; }
+.whats-new-case { margin-block-start: 1rem; }
+.whats-new-case h3 { margin-block-end: 0.35rem; }
+.whats-new-list { list-style: none; display: grid; gap: 0.4rem; }
+.whats-new-list li { padding-inline-start: 0.25rem; }
+.whats-new-quiet { color: var(--text-muted); margin-block: 1rem; }
+
+/* --- the next hearing, and the cases ------------------------------------------------- */
+
+.next-hearing { border-inline-start: 6px solid var(--primary-800); }
+.next-hearing-when {
+  font-size: 1.375rem;
+  font-weight: 700;
+  color: var(--on-surface-accent);
+  margin-block: 0.35rem 0.5rem;
+}
+.case-card-hearing {
+  margin-block-start: 0.5rem;
+  font-weight: 600;
+  color: var(--on-surface-accent);
+}
+
+/* --- first run ----------------------------------------------------------------------- */
+
+.first-run { max-inline-size: 44rem; margin-inline: auto; }
+.first-run .wizard-step { padding: 2rem; }
+.wizard-progress {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-block-end: 0.5rem;
+}
+.first-run h1:focus { outline: none; }
+.first-run h1:focus-visible { outline: 3px solid var(--link); outline-offset: 4px; }
+
+.choice-list, .check-list { list-style: none; display: grid; gap: 0.5rem; margin-block: 1rem; }
+.check-list { list-style: disc; margin-inline-start: 1.25rem; }
+.choice-list li {
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.choice-list li:hover { border-color: var(--primary-800); background: var(--primary-50); }
+
+/* --- settings, in two tiers ---------------------------------------------------------- */
+
+/* The full reasoning behind a default, folded until it is wanted. Every one of these was
+   worth writing and none of them was worth reading six at a time. */
+.explain { margin-block-start: 0.35rem; }
+.explain > summary {
+  min-block-size: var(--target-min);
+  display: flex;
+  align-items: center;
+  font-size: 0.875rem;
+  color: var(--link);
+  cursor: pointer;
+}
+.explain > summary:hover { color: var(--link-hover); }
+.explain .field-help { margin-block-start: 0.35rem; }
+
+.settings-advanced > summary {
+  min-block-size: var(--target-min);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.settings-advanced > summary h2 { margin: 0; }
+.settings-advanced > summary::marker { color: var(--link); }
+
+/* The main navigation's own list. Was an inline style, which the page's CSP (style-src
+   'self') refused outright — so the links stacked vertically on every screen, reported by
+   nothing but a console message. */
+.nav-links {
+  display: flex;
+  gap: 0.25rem;
+  list-style: none;
+}
+
+/* The notifications toggle sits among the links and has to look like one of them — but it is a
+   <button>, because it opens something here rather than going somewhere else. */
+.navbar .nav-button {
+  background: transparent;
+  border: none;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+.navbar .nav-button[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.22);
+  text-decoration: underline;
+}
+
+/* The unread count. The chip's own colours would be blue on the navbar's blue, so this is the
+   other way round: dark text on white, 12:1. The number is also said in words for a screen
+   reader — the badge is never the only carrier (SC 1.4.1). */
+.nav-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.5rem;
+  border-radius: var(--radius-full);
+  background: #fff;
+  color: var(--primary-900);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.nav-count .num { color: var(--primary-900); }
+
+/* Inside the sticky header, so it opens where the button is. Its own scroll: a long history at
+   150% text must not push the page out of reach behind a header that does not move. */
+.notifications-panel {
+  background: var(--surface);
+  border-block-end: 2px solid var(--primary-800);
+  box-shadow: var(--shadow-md);
+  max-block-size: 70vh;
+  overflow-y: auto;
+  padding-block: 1rem;
+}
+.notifications-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-block-end: 0.75rem;
+}
+.notifications-head h2 { margin: 0; }
+.notifications-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.notifications-list { list-style: none; display: grid; gap: 0.75rem; padding: 0; margin: 0; }
+.notification {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+}
+/* The border repeats what the word "חדש" already says. */
+.notification.is-unread { border-inline-start: 6px solid var(--primary-800); }
+.notification-title,
+.notification-meta { margin: 0 0 0.35rem; }
+.notification-items { margin: 0 0 0.35rem; padding-inline-start: 1.25rem; }
+.notification-actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.notification-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+}
+.notifications-footnote { margin-block: 0.75rem 0; font-size: 0.875rem; }
+
+/* The card heading's link is how a case is opened, so it is a target rather than a run of
+   text in a sentence — SC 2.5.5's inline exception does not cover it. Inline-block with a
+   minimum height gives it the full 44px without changing how the heading reads. */
+.case-cards h3 a,
+.whats-new-case h3 a {
+  display: inline-block;
+  min-block-size: var(--target-min);
+  padding-block: 0.5rem;
+}
+
+/* --- the landing page: cases, their calendar, and how current each one is ------------- */
+
+.list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-block: 1.5rem 0.75rem;
+}
+.list-head h2 { margin: 0; }
+.list-head p { margin: 0; }
+
+.upcoming { border-inline-start: 6px solid var(--primary-800); }
+.upcoming .agenda-day { margin-block-start: 0.75rem; }
+.upcoming .agenda-list { list-style: none; display: grid; gap: 0.5rem; }
+
+.upcoming-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.85rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.upcoming-row.is-off .upcoming-when { text-decoration: line-through; }
+.upcoming-when { font-weight: 700; color: var(--on-surface-accent); white-space: nowrap; }
+.upcoming-what { min-inline-size: 0; }
+@media (max-width: 40rem) {
+  .upcoming-row { grid-template-columns: 1fr; }
+}
+
+/* How current one case is. A bordered chip carrying words: the fill repeats what the label
+   already says, so the mark survives being read aloud and being seen without colour
+   (SC 1.4.1). "טרם עודכן" in particular must never be mistaken for "this case is empty". */
+.update-mark {
+  display: inline-block;
+  margin-block-start: 0.6rem;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8125rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  background: var(--surface);
+}
+.update-mark.is-today {
+  color: var(--success-text);
+  background: var(--success-bg);
+  border-color: var(--success-text);
+}
+.update-mark.is-recent {
+  color: var(--on-surface-accent);
+  background: var(--primary-50);
+  border-color: var(--primary-800);
+}
+.update-mark.is-stale,
+.update-mark.is-never,
+.update-mark.is-partial {
+  color: var(--warning-text);
+  background: var(--warning-bg);
+  border-color: var(--warning-text);
+}
+/* Switched off and never fetched: the neutral base colours, and a dashed edge so the
+   difference from "טרם עודכן" is a shape as well as a hue (SC 1.4.1). */
+.update-mark.is-off {
+  border-style: dashed;
+}
+.update-mark.is-syncing,
+.update-mark.is-downloading {
+  color: var(--on-surface-accent);
+  background: var(--primary-50);
+  border-color: var(--primary-800);
+  font-weight: 600;
+}
+/* Lists in, files still to come: the warning colours of "טרם עודכן", and a dashed edge so it
+   is not mistaken for it — a shape as well as a hue (SC 1.4.1). */
+.update-mark.is-partial {
+  border-style: dashed;
+}
+/* Coming down now: the colours of a sync, without its weight on a list of many. */
+.update-mark.is-downloading {
+  font-weight: 400;
+  border-style: dashed;
+}
+
+/* --- the per-case update switch ------------------------------------------------------ */
+
+.case-card-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-start: 0.6rem;
+}
+.case-card-state .update-mark { margin-block-start: 0; }
+
+/* A toggle, not a link. aria-pressed carries the state; the dot and the wording repeat it,
+   so the switch survives being read aloud and being seen without colour (SC 1.4.1). */
+.sync-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: var(--target-min);
+  padding: 0.2rem 0.7rem;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+}
+.sync-switch:hover { border-color: var(--primary-800); background: var(--primary-50); }
+.sync-switch.is-on { color: var(--on-surface-accent); border-color: var(--primary-800); }
+
+.sync-switch-dot {
+  inline-size: 0.6rem;
+  block-size: 0.6rem;
+  border-radius: var(--radius-full);
+  border: 2px solid currentColor;
+}
+.sync-switch.is-on .sync-switch-dot { background: currentColor; }
+
+/* --- the case's own actions, under its heading ---------------------------------------- */
+
+.case-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem 1.5rem;
+}
+
+/* --- favourites: a star beside the case's title -------------------------------------- */
+
+.case-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.case-card-head h3 { margin-block-start: 0; }
+
+/* The same two token pairs as the update switch, which the contrast lint already holds to
+   AAA. The filled and the outline star carry the state without colour (SC 1.4.1). */
+.favorite-star {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--target-min);
+  min-block-size: var(--target-min);
+  padding: 0;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+}
+.favorite-star:hover { border-color: var(--primary-800); background: var(--primary-50); }
+.favorite-star.is-on { color: var(--on-surface-accent); }
+
+/* --- the first run's fork: fetch everything now, or case by case --------------------- */
+
+.choice-list li:has(.choice) { padding: 0; border: none; }
+.choice {
+  display: block;
+  inline-size: 100%;
+  text-align: start;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius);
+}
+.choice strong { display: block; font-size: 1rem; margin-block-end: 0.2rem; }
+.choice span { display: block; font-size: 0.875rem; font-weight: 400; line-height: 1.5; }
+
+/* --- looking a case number up across the card's identities ---------------------------
+
+   What each identity answered, one line each. Muted, because the interesting line is the
+   sentence above it — but never hidden, because an identity that *could not be asked* and one
+   that answered "not in my list" mean different things, and the list is where that shows. */
+.probe-breakdown {
+  list-style: none;
+  margin-block: 0.5rem 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9375rem;
+}
+
+/* One identity to open the case as. A radio and not a select: there are two or three of
+   them, both are consequential, and neither is a default — the portal warns that the choice
+   can change who you are on the site, so it has to be made rather than accepted. */
+.probe-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+.probe-choice + .probe-choice { margin-block-start: 0.5rem; }
+.probe-choice:hover { border-color: var(--primary-800); background: var(--primary-50); }
+.probe-choice:focus-within { outline: 3px solid var(--link); outline-offset: 2px; }
+
+/* A case nothing could fetch, and why. Said on the card so a list of ten can be scanned
+   without opening each one — and never under a freshness stamp, which would be claiming
+   currency for an empty case file. */
+.update-mark.is-blocked {
+  color: var(--danger-text);
+  background: var(--danger-bg);
+  border-color: var(--danger-text);
+  font-weight: 600;
+}
+.case-card-blocked {
+  margin-block-start: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+/* --- the case list as a table: one line per case ------------------------------------- */
+
+/* The hearings beside the list on a wide window, above it on a narrow one. The aside comes
+   first in the document either way, so reading order does not change with the layout. */
+.home-layout { display: grid; gap: 0 1.5rem; grid-template-columns: minmax(0, 1fr); }
+.home-main { min-inline-size: 0; }
+.home-aside:empty { display: none; }
+@media (min-width: 75rem) {
+  .home-layout { grid-template-columns: minmax(0, 1fr) 19rem; align-items: start; }
+  .home-aside { grid-column: 2; grid-row: 1; position: sticky; inset-block-start: 6rem; }
+  .home-main { grid-column: 1; grid-row: 1; }
+  .home-aside .upcoming { margin-block-start: 1.5rem; }
+  .home-aside .upcoming-row { grid-template-columns: 1fr auto; }
+  .home-aside .upcoming-when { grid-column: 1 / -1; }
+}
+
+.case-table-wrap { margin-block: 0.5rem 1rem; }
+.case-table th,
+.case-table td {
+  padding: 0.15rem 0.6rem;
+  vertical-align: middle;
+}
+.case-table thead th { padding-block: 0.5rem; font-size: 0.875rem; }
+.case-table tbody tr:hover { background: var(--primary-50); }
+.case-table tr.is-favorite { background: var(--bg); }
+.case-table tr.is-favorite:hover { background: var(--primary-50); }
+.case-table-star { inline-size: 1%; padding-inline: 0.15rem; }
+.case-table-title { font-weight: 600; min-inline-size: 16rem; overflow-wrap: normal; }
+/* The title is how a case is opened, so it is a target and not a run of text: the full
+   44px of SC 2.5.5 without making the row any taller than the star beside it. */
+.case-table-title a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+}
+.case-table-no { font-weight: 400; color: var(--text-muted); white-space: nowrap; }
+.case-table-title .case-card-blocked { display: block; margin: 0 0 0.3rem; font-weight: 400; }
+.case-table-hearing { white-space: nowrap; }
+.case-table-hearing .text-muted { display: block; font-size: 0.8125rem; }
+.case-table .update-mark { margin-block-start: 0; white-space: nowrap; }
+.case-table .sync-switch { white-space: nowrap; }
+
+/* --- open tabs: each case and each document, under the navigation -------------------- */
+
+/* A row of places, part of the sticky header. Scrolls sideways rather than wrapping: a
+   second row of tabs would push the page down by a different amount with every tab opened. */
+.open-tabs {
+  background: var(--surface);
+  border-block-end: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+.open-tabs-list {
+  list-style: none;
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  padding-block: 0.3rem;
+  margin-block: 0;
+}
+.open-tab {
+  flex: none;
+  display: flex;
+  align-items: center;
+  max-inline-size: 16rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.open-tab a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+  min-inline-size: 0;
+  padding-inline: 0.75rem 0.25rem;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+.open-tab.is-main a { padding-inline-end: 0.75rem; font-weight: 600; }
+.open-tab a:hover { text-decoration: underline; }
+.open-tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The one on screen: a heavier edge and bold text as well as the fill, so it does not rest
+   on colour alone (SC 1.4.1). aria-current says it to a screen reader. */
+.open-tab.is-active {
+  background: var(--primary-50);
+  border-color: var(--primary-800);
+  border-block-end-width: 3px;
+}
+.open-tab.is-active a { font-weight: 700; color: var(--on-surface-accent); }
+.open-tab-close {
+  flex: none;
+  inline-size: var(--target-min);
+  min-block-size: var(--target-min);
+  padding: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+.open-tab-close:hover { color: var(--text); background: var(--primary-50); }
+
+/* --- help: the contents in columns, so twelve short entries are not a screen tall ----- */
+.help-toc { columns: 3 12rem; column-gap: 2rem; }
+.help-toc li { break-inside: avoid; }
+
+/* --- tab families: a case and what was opened from it, framed together ---------------- */
+
+.open-tab-family,
+.open-tab-single { flex: none; display: flex; }
+.open-tab-family-list {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+}
+/* The frame is a border, so the grouping does not rest on colour (SC 1.4.1). */
+.open-tab-family {
+  padding: 0.15rem;
+  border: 2px solid var(--primary-800);
+  border-radius: var(--radius);
+  background: var(--primary-50);
+}
+.open-tab-family + .open-tab-family,
+.open-tab-family + .open-tab-single,
+.open-tab-single + .open-tab-family { margin-inline-start: 0.35rem; }
+.open-tab.is-head a { font-weight: 700; }
+/* What was opened from the case: narrower, so a family of five still fits on a row. */
+.open-tab-family .open-tab:not(.is-head) { max-inline-size: 12rem; background: var(--surface); }
+.open-tab-family-label a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+  padding-inline: 0.6rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--on-surface-accent);
+}

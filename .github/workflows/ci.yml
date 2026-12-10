@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Every action is pinned to a commit, not a tag. A tag can be moved to other code by whoever
+# controls the action's repository, and that code then runs here with this workflow's token
+# (docs/SECURITY-AUDIT.md, S20). Dependabot proposes the new commit when a release comes out.
+
+jobs:
+  build:
+    # windows-latest is not a preference — Ahabal.Shell is WPF and Ahabal.Core
+    # depends on the Windows certificate store and CNG.
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+
+      - name: Install web dependencies
+        run: npm ci
+        working-directory: web
+
+      # WCAG 2.1 SC 1.4.6 (7:1) over the design tokens. Runs before the build so a
+      # contrast regression fails fast and unambiguously.
+      - name: Contrast lint (WCAG AAA)
+        run: npm run lint:contrast
+        working-directory: web
+
+      - name: Test web
+        run: npm test
+        working-directory: web
+
+      - name: Build web
+        run: npm run build
+        working-directory: web
+
+      - name: Build solution
+        run: dotnet build Ahabal.slnx --configuration Release
+
+      # No test here can touch the smart card or the live server. Everything runs
+      # against recorded fixtures; the card path has a manual pre-release checklist
+      # in docs/LIVE-VERIFICATION.md.
+      - name: Test
+        run: dotnet test Ahabal.slnx --configuration Release --no-build --verbosity normal
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    # On a pull request gitleaks lists the PR's commits to know what to scan. Without
+    # pull-requests: read the API answers 403 and the job fails without scanning anything.
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+
+      # The repo must never carry a certificate thumbprint, an ID number, or a real
+      # case document. This is a backstop for .gitignore, not a replacement for it.
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

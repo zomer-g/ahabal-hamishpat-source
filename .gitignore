@@ -1,0 +1,53 @@
+# ---- .NET ----
+bin/
+obj/
+*.user
+*.suo
+.vs/
+publish/
+artifacts/
+
+# ---- Node / Vite ----
+node_modules/
+web/dist/
+src/Ahabal.Shell/wwwroot/
+*.tsbuildinfo
+
+# ---- Secrets & credentials ----
+# NEVER commit: the lawyer's certificate thumbprint, ת.ז., or any key material.
+.env
+.env.local
+*.pfx
+*.p12
+*.snk
+appsettings.Local.json
+# The release signing key. new-release-key.ps1 refuses to write inside this tree at all,
+# which is the real defence — a signing key that has been public once is not a signing key
+# any more, and this pattern only catches a copy someone made by hand.
+*.pem
+release-signing-key*
+
+# ---- Privileged data ----
+# Court documents are client-confidential material. Nothing derived from a real
+# case may enter this repo — not downloads, not probe output, not logs.
+downloads/
+cache/
+siglab_out/
+probe_results/
+tests/fixtures/private/
+*.log
+
+# ---- OS ----
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Live run output — contains real case data.
+live-test-last-run.log
+
+# Portal discovery output — contains real case and portal data.
+portal-describe.json
+portal-describe.log
+
+# Real values the fixture scrub maps away (tests/fixtures/scrub.py). Never commit.
+tests/fixtures/scrub-map.local.json

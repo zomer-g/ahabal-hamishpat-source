@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Ahabal.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.Xml" />
+    <!-- DPAPI. Not in the shared framework on .NET Core. -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Codes\codes.json" />
+    <!-- The Claude skill, shipped inside the application so it can be installed and kept
+         current from the settings screen (ClaudeSkill). Its source is skills/ahabal-case. -->
+    <EmbeddedResource Include="..\..\skills\ahabal-case\**\*" Exclude="..\..\skills\ahabal-case\**\__pycache__\**"
+                      LogicalName="skill/ahabal-case/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

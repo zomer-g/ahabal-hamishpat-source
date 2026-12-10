@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      The app talks to exactly one remote host: secure.court.gov.il, and it does so
+      from .NET, never from this page. So the page itself gets no outbound budget at all.
+      Fonts are vendored locally rather than pulled from Google, as over.org.il does —
+      a legal tool must work offline and must not leak "a lawyer opened a case at 09:14"
+      to a font CDN.
+
+      frame-src also allows chrome-extension: — WebView2 renders a PDF through Chromium's
+      internal viewer, which loads from that scheme. Without it the iframe stays blank
+      even after the bytes have arrived, which looks exactly like a failed download.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'self' blob:; frame-src 'self' blob: chrome-extension:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>אהבל המשפט</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,11 @@
+* text=auto eol=lf
+# Windows PowerShell 5.1 reads a BOM-less UTF-8 script as ANSI, which turns any Hebrew
+# in it into bytes that break the parser. Every .ps1 here therefore starts with a UTF-8
+# BOM, kept as ordinary file content — `working-tree-encoding` would have git re-encode
+# on every add, and it fails on exactly these files.
+*.ps1 text eol=crlf
+*.sln text eol=crlf
+*.csproj text eol=crlf
+*.png binary
+*.woff2 binary
+*.pdf binary

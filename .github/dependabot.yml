@@ -1,0 +1,7 @@
+# Keeps the commit-pinned actions current (see the note at the top of ci.yml).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

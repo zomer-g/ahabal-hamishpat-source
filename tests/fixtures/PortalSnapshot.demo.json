@@ -1,0 +1,482 @@
+{
+  "_comment": "Demo data for the portal panel. Invented cases and invented judges — never a real case, party or judge, even in a private repo. Shape matches what the live portal returned on 21.8.2026. The hearings run from January to December 2026 in every status the calendar knows: a calendar with two rows in it cannot show whether the screen still works with a practice's worth of them.",
+  "hasData": true,
+  "notice": null,
+  "casesCollectedAt": "2026-08-21T13:29:00+03:00",
+  "hearingsCollectedAt": "2026-08-21T13:29:00+03:00",
+  "cases": [
+    {
+      "caseNumber": "12345-05-26 עת\"מ",
+      "caseName": "כהן נ' הוועדה המקומית לתכנון ובנייה",
+      "caseType": "מנהלי",
+      "subject": "עתירה מנהלית",
+      "court": "המחוזי חיפה",
+      "status": "פתוח",
+      "collectedAt": "2026-08-21T13:29:00+03:00",
+      "identity": "1"
+    },
+    {
+      "caseNumber": "67890-03-26 ת\"א",
+      "caseName": "לוי נ' חברת הבנייה בע\"מ",
+      "caseType": "אזרחי",
+      "subject": "תביעה כספית",
+      "court": "השלום תל אביב",
+      "status": "פתוח",
+      "collectedAt": "2026-08-21T13:29:00+03:00",
+      "identity": "1"
+    },
+    {
+      "caseNumber": "38001-02-26 עת\"מ",
+      "caseName": "התמנון נ' משרד המשפטים",
+      "caseType": "מנהלי",
+      "subject": "עתירה מנהלית",
+      "court": "המחוזי חיפה",
+      "status": "פתוח",
+      "collectedAt": "2026-08-21T13:29:00+03:00",
+      "identity": "2"
+    },
+    {
+      "caseNumber": "55001-09-25 ת\"א",
+      "caseName": "שני מעמדים באותו תיק",
+      "caseType": "מנהלי",
+      "subject": "עתירה מנהלית",
+      "court": "המחוזי חיפה",
+      "status": "פתוח",
+      "collectedAt": "2026-08-21T13:29:00+03:00",
+      "identity": "1"
+    },
+    {
+      "caseNumber": "55001-09-25 ת\"א",
+      "caseName": "שני מעמדים באותו תיק",
+      "caseType": "מנהלי",
+      "subject": "עתירה מנהלית",
+      "court": "המחוזי חיפה",
+      "status": "פתוח",
+      "collectedAt": "2026-08-21T13:29:00+03:00",
+      "identity": "2"
+    }
+  ],
+  "hearings": [
+    {
+      "caseNumber": "12345-05-26 עת\"מ",
+      "caseName": "כהן נ' הוועדה המקומית לתכנון ובנייה",
+      "court": "המחוזי חיפה",
+      "sittingType": "דיון",
+      "judge": "ישראלה ישראלי",
+      "status": "נקבע",
+      "videoConference": null,
+      "startsAt": "2026-09-14T13:00:00+03:00",
+      "rawDate": "14/09/2026",
+      "rawTime": "13:00",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "12345-05-26 עת\"מ",
+      "caseName": "כהן נ' הוועדה המקומית לתכנון ובנייה",
+      "court": "המחוזי חיפה",
+      "sittingType": "דיון מוקדם",
+      "judge": "ישראלה ישראלי",
+      "status": "נדחה",
+      "videoConference": null,
+      "startsAt": "2026-01-07T09:30:00+03:00",
+      "rawDate": "07/01/2026",
+      "rawTime": "09:30",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "67890-03-26 ת\"א",
+      "caseName": "לוי נ' חברת הבנייה בע\"מ",
+      "court": "השלום תל אביב",
+      "sittingType": "דיון אחר פלילי",
+      "judge": "דוד דוידי",
+      "status": "התקיים",
+      "videoConference": null,
+      "startsAt": "2026-01-08T13:00:00+03:00",
+      "rawDate": "08/01/2026",
+      "rawTime": "13:00",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "12345-05-26 עת\"מ",
+      "caseName": "כהן נ' הוועדה המקומית לתכנון ובנייה",
+      "court": "המחוזי חיפה",
+      "sittingType": "קדם משפט",
+      "judge": "ישראלה ישראלי",
+      "status": "התקיים",
+      "videoConference": null,
+      "startsAt": "2026-03-11T10:00:00+03:00",
+      "rawDate": "11/03/2026",
+      "rawTime": "10:00",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "67890-03-26 ת\"א",
+      "caseName": "לוי נ' חברת הבנייה בע\"מ",
+      "court": "השלום תל אביב",
+      "sittingType": "דיון הוכחות",
+      "judge": "דוד דוידי",
+      "status": "בוטל",
+      "videoConference": null,
+      "startsAt": "2026-04-02T09:00:00+03:00",
+      "rawDate": "02/04/2026",
+      "rawTime": "09:00",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "12345-05-26 עת\"מ",
+      "caseName": "כהן נ' הוועדה המקומית לתכנון ובנייה",
+      "court": "המחוזי חיפה",
+      "sittingType": "דיון בבקשה",
+      "judge": "ישראלה ישראלי",
+      "status": "התקיים",
+      "videoConference": "כן",
+      "startsAt": "2026-05-19T11:30:00+03:00",
+      "rawDate": "19/05/2026",
+      "rawTime": "11:30",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "67890-03-26 ת\"א",
+      "caseName": "לוי נ' חברת הבנייה בע\"מ",
+      "court": "השלום תל אביב",
+      "sittingType": "קדם משפט",
+      "judge": "דוד דוידי",
+      "status": "נדחה",
+      "videoConference": null,
+      "startsAt": "2026-06-24T08:30:00+03:00",
+      "rawDate": "24/06/2026",
+      "rawTime": "08:30",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "12345-05-26 עת\"מ",
+      "caseName": "כהן נ' הוועדה המקומית לתכנון ובנייה",
+      "court": "המחוזי חיפה",
+      "sittingType": "דיון הוכחות",
+      "judge": "ישראלה ישראלי",
+      "status": "התקיים",
+      "videoConference": null,
+      "startsAt": "2026-07-09T12:00:00+03:00",
+      "rawDate": "09/07/2026",
+      "rawTime": "12:00",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "67890-03-26 ת\"א",
+      "caseName": "לוי נ' חברת הבנייה בע\"מ",
+      "court": "השלום תל אביב",
+      "sittingType": "דיון בבקשה",
+      "judge": "דוד דוידי",
+      "status": "התקיים",
+      "videoConference": null,
+      "startsAt": "2026-08-05T09:30:00+03:00",
+      "rawDate": "05/08/2026",
+      "rawTime": "09:30",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "12345-05-26 עת\"מ",
+      "caseName": "כהן נ' הוועדה המקומית לתכנון ובנייה",
+      "court": "המחוזי חיפה",
+      "sittingType": "דיון מוקדם",
+      "judge": "ישראלה ישראלי",
+      "status": "נדחה",
+      "videoConference": null,
+      "startsAt": "2026-08-27T14:00:00+03:00",
+      "rawDate": "27/08/2026",
+      "rawTime": "14:00",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "67890-03-26 ת\"א",
+      "caseName": "לוי נ' חברת הבנייה בע\"מ",
+      "court": "השלום תל אביב",
+      "sittingType": "קדם משפט",
+      "judge": "דוד דוידי",
+      "status": "נקבע",
+      "videoConference": null,
+      "startsAt": "2026-09-03T09:00:00+03:00",
+      "rawDate": "03/09/2026",
+      "rawTime": "09:00",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "12345-05-26 עת\"מ",
+      "caseName": "כהן נ' הוועדה המקומית לתכנון ובנייה",
+      "court": "המחוזי חיפה",
+      "sittingType": "דיון בבקשה",
+      "judge": "ישראלה ישראלי",
+      "status": "נקבע",
+      "videoConference": null,
+      "startsAt": "2026-09-14T09:00:00+03:00",
+      "rawDate": "14/09/2026",
+      "rawTime": "09:00",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "67890-03-26 ת\"א",
+      "caseName": "לוי נ' חברת הבנייה בע\"מ",
+      "court": "השלום תל אביב",
+      "sittingType": "דיון הוכחות",
+      "judge": "דוד דוידי",
+      "status": "נדחה",
+      "videoConference": null,
+      "startsAt": "2026-09-14T15:30:00+03:00",
+      "rawDate": "14/09/2026",
+      "rawTime": "15:30",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "12345-05-26 עת\"מ",
+      "caseName": "כהן נ' הוועדה המקומית לתכנון ובנייה",
+      "court": "המחוזי חיפה",
+      "sittingType": "דיון הוכחות",
+      "judge": "ישראלה ישראלי",
+      "status": "נקבע",
+      "videoConference": "כן",
+      "startsAt": "2026-10-13T12:00:00+03:00",
+      "rawDate": "13/10/2026",
+      "rawTime": "12:00",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "67890-03-26 ת\"א",
+      "caseName": "לוי נ' חברת הבנייה בע\"מ",
+      "court": "השלום תל אביב",
+      "sittingType": "דיון מוקדם",
+      "judge": "דוד דוידי",
+      "status": "נדחה",
+      "videoConference": null,
+      "startsAt": "2026-10-14T09:00:00+03:00",
+      "rawDate": "14/10/2026",
+      "rawTime": "09:00",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "12345-05-26 עת\"מ",
+      "caseName": "כהן נ' הוועדה המקומית לתכנון ובנייה",
+      "court": "המחוזי חיפה",
+      "sittingType": "דיון בבקשה",
+      "judge": "ישראלה ישראלי",
+      "status": "נקבע",
+      "videoConference": null,
+      "startsAt": "2026-10-29T10:30:00+03:00",
+      "rawDate": "29/10/2026",
+      "rawTime": "10:30",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "67890-03-26 ת\"א",
+      "caseName": "לוי נ' חברת הבנייה בע\"מ",
+      "court": "השלום תל אביב",
+      "sittingType": "קדם משפט",
+      "judge": "דוד דוידי",
+      "status": "נקבע",
+      "videoConference": null,
+      "startsAt": "2026-11-11T09:00:00+03:00",
+      "rawDate": "11/11/2026",
+      "rawTime": "09:00",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "12345-05-26 עת\"מ",
+      "caseName": "כהן נ' הוועדה המקומית לתכנון ובנייה",
+      "court": "המחוזי חיפה",
+      "sittingType": "דיון הוכחות",
+      "judge": "ישראלה ישראלי",
+      "status": "נקבע",
+      "videoConference": null,
+      "startsAt": "2026-11-26T13:30:00+03:00",
+      "rawDate": "26/11/2026",
+      "rawTime": "13:30",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "67890-03-26 ת\"א",
+      "caseName": "לוי נ' חברת הבנייה בע\"מ",
+      "court": "השלום תל אביב",
+      "sittingType": "דיון אחר אזרחי",
+      "judge": "דוד דוידי",
+      "status": "נקבע",
+      "videoConference": null,
+      "startsAt": "2026-12-08T08:30:00+03:00",
+      "rawDate": "08/12/2026",
+      "rawTime": "08:30",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "12345-05-26 עת\"מ",
+      "caseName": "כהן נ' הוועדה המקומית לתכנון ובנייה",
+      "court": "המחוזי חיפה",
+      "sittingType": "סיכומים",
+      "judge": "ישראלה ישראלי",
+      "status": "נקבע",
+      "videoConference": null,
+      "startsAt": "2026-12-22T11:00:00+03:00",
+      "rawDate": "22/12/2026",
+      "rawTime": "11:00",
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    },
+    {
+      "caseNumber": "67890-03-26 ת\"א",
+      "caseName": "לוי נ' חברת הבנייה בע\"מ",
+      "court": "השלום תל אביב",
+      "sittingType": "קדם משפט",
+      "judge": "דוד דוידי",
+      "status": "נקבע",
+      "videoConference": "כן",
+      "startsAt": null,
+      "rawDate": "לא נקבע",
+      "rawTime": null,
+      "collectedAt": "2026-08-21T13:29:00+03:00"
+    }
+  ],
+  "caseDetails": {
+    "12345-05-26": {
+      "caseNumber": "12345-05-26",
+      "collectedAt": "2026-08-21T13:29:00+03:00",
+      "problem": null,
+      "sittings": [
+        {
+          "date": "14/09/2026",
+          "startTime": "13:00",
+          "finishTime": "13:30",
+          "sittingType": "דיון",
+          "status": "נקבע",
+          "judges": "ישראלה ישראלי",
+          "pleaMotionNumber": null,
+          "postponedReason": null,
+          "hasProtocol": false,
+          "startsAt": "2026-09-14T13:00:00+03:00",
+          "collectedAt": "2026-08-21T13:29:00+03:00"
+        },
+        {
+          "date": "02/06/2026",
+          "startTime": "09:30",
+          "finishTime": "10:15",
+          "sittingType": "קדם משפט",
+          "status": "התקיים",
+          "judges": "ישראלה ישראלי",
+          "pleaMotionNumber": "3",
+          "postponedReason": null,
+          "hasProtocol": true,
+          "startsAt": "2026-06-02T09:30:00+03:00",
+          "collectedAt": "2026-08-21T13:29:00+03:00"
+        },
+        {
+          "_comment": "A postponed sitting, so demo mode shows the distinction the calendar exists to make.",
+          "date": "01/09/2026",
+          "startTime": "13:00",
+          "finishTime": "13:30",
+          "sittingType": "דיון",
+          "status": "נדחה",
+          "judges": "ישראלה ישראלי",
+          "pleaMotionNumber": null,
+          "postponedReason": "בקשת הצדדים",
+          "hasProtocol": false,
+          "startsAt": "2026-09-01T13:00:00+03:00",
+          "collectedAt": "2026-08-21T13:29:00+03:00"
+        },
+        {
+          "_comment": "A date the portal wrote in a form we cannot read. It must be listed, never placed on a guessed day.",
+          "date": "יידחה למועד שייקבע",
+          "startTime": null,
+          "finishTime": null,
+          "sittingType": "דיון הוכחות",
+          "status": "בוטל",
+          "judges": "ישראלה ישראלי",
+          "pleaMotionNumber": null,
+          "postponedReason": "בוטל בהסכמה",
+          "hasProtocol": false,
+          "startsAt": null,
+          "collectedAt": "2026-08-21T13:29:00+03:00"
+        }
+      ],
+      "pleas": {
+        "what": "כתבי טענות",
+        "total": 2,
+        "problem": null,
+        "collectedAt": "2026-08-21T13:29:00+03:00",
+        "headers": [
+          "סוג כתב טענות",
+          "תאריך הגשה",
+          "שם המגיש",
+          "סטטוס"
+        ],
+        "rows": [
+          {
+            "labels": {
+              "a": "סוג כתב טענות",
+              "b": "תאריך הגשה",
+              "c": "שם המגיש",
+              "d": "סטטוס"
+            },
+            "fields": {
+              "a": "עתירה מנהלית",
+              "b": "11/05/2026",
+              "c": "עו\"ד פלוני",
+              "d": "התקבל"
+            },
+            "actions": {}
+          },
+          {
+            "labels": {
+              "a": "סוג כתב טענות",
+              "b": "תאריך הגשה",
+              "c": "שם המגיש",
+              "d": "סטטוס"
+            },
+            "fields": {
+              "a": "כתב תשובה",
+              "b": "12/06/2026",
+              "c": "עו\"ד אלמוני",
+              "d": "התקבל"
+            },
+            "actions": {}
+          }
+        ]
+      },
+      "motions": {
+        "what": "בקשות והחלטות",
+        "total": 1,
+        "problem": null,
+        "collectedAt": "2026-08-21T13:29:00+03:00",
+        "headers": [
+          "מספר בקשה",
+          "סוג בקשה",
+          "תאריך",
+          "החלטה"
+        ],
+        "rows": [
+          {
+            "labels": {
+              "a": "מספר בקשה",
+              "b": "סוג בקשה",
+              "c": "תאריך",
+              "d": "החלטה"
+            },
+            "fields": {
+              "a": "3",
+              "b": "בקשה לצו ביניים",
+              "c": "20/05/2026",
+              "d": "נדחתה"
+            },
+            "actions": {}
+          }
+        ]
+      }
+    }
+  },
+  "identities": [
+    {
+      "value": "1",
+      "label": "עו\"ד ישראלה ישראלי מ.ר. 12345",
+      "selected": true
+    },
+    {
+      "value": "2",
+      "label": "עמותה לדוגמה (ע\"ר)",
+      "selected": false
+    }
+  ]
+}
