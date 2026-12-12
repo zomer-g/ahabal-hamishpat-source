@@ -7,7 +7,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <Version>0.7.1</Version>
+    <Version>0.7.2</Version>
     <Authors>Guy Zomer</Authors>
     <Product>אהבל המשפט</Product>
     <NeutralLanguage>he-IL</NeutralLanguage>

@@ -1,4 +1,10 @@
 #!/usr/bin/env dotnet run
+#:property UseAppHost=false
+// No apphost: `dotnet run` then starts this through dotnet.exe, which Microsoft signs, instead
+// of through a freshly built, unsigned release-crypto.exe in %TEMP% — which Smart App Control,
+// in enforcement mode on the release machine, blocks ("An Application Control policy has
+// blocked this file"), and with it every release.
+//
 // The signing half of the release scripts, in C# rather than in PowerShell.
 //
 // Not a preference. The scripts in this folder run under Windows PowerShell 5.1, which is

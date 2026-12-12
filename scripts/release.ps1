@@ -58,9 +58,10 @@
 
 .PARAMETER CodeSigningThumbprint
     The thumbprint of an Authenticode code-signing certificate in the current user's store.
-    When given (or set in AHABAL_CODESIGN_THUMBPRINT), the two executables and the setup
-    program are signed and timestamped, so the approval window names the publisher instead of
-    "unknown publisher". Without it the release is built unsigned, with a warning, as before.
+    When given (or set in AHABAL_CODESIGN_THUMBPRINT), the two executables, the setup program
+    and the uninstaller inside it are signed and timestamped, so Smart App Control lets them run
+    and the approval window names the publisher instead of "unknown publisher". Without it the
+    release is built unsigned, with a warning, as before. See docs/CODE-SIGNING.md.
 
 .EXAMPLE
     .\scripts\release.ps1 -Version 0.3.2
@@ -79,7 +80,7 @@ param(
     [switch]$Resign,
     [int]$ValidDays = 180,
     [string]$CodeSigningThumbprint = $env:AHABAL_CODESIGN_THUMBPRINT,
-    [string]$TimestampUrl = 'http://timestamp.digicert.com'
+    [string]$TimestampUrl = 'http://time.certum.pl'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -372,10 +373,16 @@ $size = (Get-Item -LiteralPath $zipPath).Length
 
 # The setup program, from the very folder just zipped: a new installation and an updated one
 # are then the same files, and neither can drift from the other.
-& (Join-Path $PSScriptRoot 'build-installer.ps1') -Version $Version -SourceDir $stage -OutputDirectory $OutputDirectory
+# Inno signs the setup program and the uninstaller inside it during the build; here the result is
+# only checked, so a setup program that came out unsigned stops the release rather than ships.
+& (Join-Path $PSScriptRoot 'build-installer.ps1') -Version $Version -SourceDir $stage -OutputDirectory $OutputDirectory `
+    -CodeSigningThumbprint $CodeSigningThumbprint -TimestampUrl $TimestampUrl
 $setupPath = Join-Path $OutputDirectory "ahabal-setup-$Version.exe"
 if (-not (Test-Path -LiteralPath $setupPath)) { throw "תוכנת ההתקנה לא נבנתה." }
-Invoke-CodeSignature @($setupPath)
+if ($signtool) {
+    & $signtool verify /pa /q $setupPath
+    if ($LASTEXITCODE -ne 0) { throw "תוכנת ההתקנה נבנתה בלי חתימת Authenticode תקפה." }
+}
 
 # --- 3. Manifest ---------------------------------------------------------------------
 

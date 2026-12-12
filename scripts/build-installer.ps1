@@ -10,6 +10,12 @@
     Needs Inno Setup 6 (once per machine):
         winget install --id JRSoftware.InnoSetup -e --scope user
 
+.PARAMETER CodeSigningThumbprint
+    The thumbprint of an Authenticode code-signing certificate in the current user's store
+    (with Certum SimplySign: the certificate SimplySign Desktop shows while connected). When
+    given, Inno Setup signs the setup program and the uninstaller it puts in the installation.
+    Defaults to AHABAL_CODESIGN_THUMBPRINT. See docs/CODE-SIGNING.md.
+
 .EXAMPLE
     .\scripts\build-installer.ps1
     .\scripts\build-installer.ps1 -Version 0.6.0 -SourceDir artifacts\app-0.6.0
@@ -18,7 +24,9 @@
 param(
     [string]$Version,
     [string]$SourceDir,
-    [string]$OutputDirectory
+    [string]$OutputDirectory,
+    [string]$CodeSigningThumbprint = $env:AHABAL_CODESIGN_THUMBPRINT,
+    [string]$TimestampUrl = 'http://time.certum.pl'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -102,8 +110,25 @@ foreach ($required in @('AhabalHaMishpat.exe', 'AhabalUpdater.exe', 'wwwroot\ind
     }
 }
 
+$isccArgs = @('/Qp', "/DAppVersion=$Version", "/DSourceDir=$SourceDir", "/DOutputDir=$((Resolve-Path -LiteralPath $OutputDirectory).Path)")
+
+# Signing inside the build, not after it: the uninstaller is written during the build and is in
+# the setup program by the time it is done (installer\ahabal.iss).
+if ($CodeSigningThumbprint) {
+    $signtool = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+        Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+    if (-not $signtool) { throw "לא נמצא signtool.exe. התקינו את Windows SDK, או בנו בלי -CodeSigningThumbprint." }
+
+    # Inno replaces $q with a quotation mark and $f with the quoted file to sign.
+    $isccArgs += '/DSignSetup'
+    $isccArgs += "/Sahabal=`$q$signtool`$q sign /sha1 $CodeSigningThumbprint /fd SHA256 /tr $TimestampUrl /td SHA256 /q `$f"
+}
+else {
+    Write-Warning "תוכנת ההתקנה נבנית בלי חתימת Authenticode, וכך גם תוכנת ההסרה שבתוכה."
+}
+
 Write-Host "בונה את תוכנת ההתקנה..." -ForegroundColor Cyan
-& $iscc /Qp "/DAppVersion=$Version" "/DSourceDir=$SourceDir" "/DOutputDir=$((Resolve-Path -LiteralPath $OutputDirectory).Path)" (Join-Path $repoRoot 'installer\ahabal.iss')
+& $iscc @isccArgs (Join-Path $repoRoot 'installer\ahabal.iss')
 if ($LASTEXITCODE -ne 0) { throw "בניית תוכנת ההתקנה נכשלה." }
 
 if ($ownStage) { Remove-Item -LiteralPath $SourceDir -Recurse -Force }

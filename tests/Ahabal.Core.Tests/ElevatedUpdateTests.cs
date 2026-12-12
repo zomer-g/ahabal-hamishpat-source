@@ -93,10 +93,133 @@ public class ElevatedUpdateTests : IDisposable
     [Fact]
     public void Says_in_words_what_each_outcome_was()
     {
-        foreach (var code in new[] { 0, 2, 3, 4, 5, 6, 7, 42 })
+        foreach (var code in new[] { 0, 2, 3, 4, 5, 6, 7, 8, 42 })
         {
             Assert.False(string.IsNullOrWhiteSpace(ElevatedUpdate.Describe(code)));
         }
+    }
+}
+
+/// <summary>
+/// Once an installation is signed, an update keeps the same signer or is not installed.
+/// </summary>
+public class AuthenticodeSignerTests : IDisposable
+{
+    private readonly string _root =
+        Path.Combine(Path.GetTempPath(), "ahabal-signer", Guid.NewGuid().ToString("N"));
+
+    public AuthenticodeSignerTests() => Directory.CreateDirectory(_root);
+
+    public void Dispose()
+    {
+        GC.SuppressFinalize(this);
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    /// <summary>The runtime's own library: signed by Microsoft, embedded in the file.</summary>
+    private static string SignedByMicrosoft => typeof(object).Assembly.Location;
+
+    private string Unsigned(string folder, string name)
+    {
+        var path = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, folder)).FullName, name);
+        File.WriteAllBytes(path, [0x4D, 0x5A, 1, 2, 3]);
+        return path;
+    }
+
+    private string Signed(string folder, string name)
+    {
+        var path = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, folder)).FullName, name);
+        File.Copy(SignedByMicrosoft, path);
+        return path;
+    }
+
+    [Fact]
+    public void An_unsigned_file_has_no_signer()
+    {
+        Assert.Null(AuthenticodeSigner.Of(Unsigned("a", "x.exe")));
+        Assert.Null(AuthenticodeSigner.Of(Path.Combine(_root, "missing.exe")));
+    }
+
+    [Fact]
+    public void A_signed_file_names_its_signer()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        Assert.Contains("Microsoft", AuthenticodeSigner.Of(SignedByMicrosoft));
+    }
+
+    [Fact]
+    public void A_file_changed_after_signing_has_no_signer()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var path = Signed("a", "x.dll");
+        var bytes = File.ReadAllBytes(path);
+        bytes[bytes.Length / 2] ^= 0xFF;
+        File.WriteAllBytes(path, bytes);
+
+        Assert.Null(AuthenticodeSigner.Of(path));
+    }
+
+    [Theory]
+    [InlineData(null, null, true)]
+    [InlineData(null, "CN=Someone", true)]
+    [InlineData("CN=Someone", "CN=Someone", true)]
+    [InlineData("CN=Someone", null, false)]
+    [InlineData("CN=Someone", "CN=Someone Else", false)]
+    public void Continues_only_with_the_same_signer_once_there_is_one(string? installed, string? offered, bool allowed)
+    {
+        Assert.Equal(allowed, AuthenticodeSigner.Continues(installed, offered));
+    }
+
+    [Fact]
+    public void An_unsigned_installation_takes_an_unsigned_update()
+    {
+        var install = Path.GetDirectoryName(Unsigned("install", ElevatedUpdate.InstalledExecutableName))!;
+        var package = Path.GetDirectoryName(Unsigned("package", ElevatedUpdate.InstalledExecutableName))!;
+
+        Assert.True(ElevatedUpdate.KeepsTheSigner(install, package));
+    }
+
+    [Fact]
+    public void A_signed_installation_refuses_an_unsigned_update()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var install = Path.GetDirectoryName(Signed("install", ElevatedUpdate.InstalledExecutableName))!;
+        var package = Path.GetDirectoryName(Unsigned("package", ElevatedUpdate.InstalledExecutableName))!;
+
+        Assert.False(ElevatedUpdate.KeepsTheSigner(install, package));
+    }
+
+    [Fact]
+    public void A_signed_installation_refuses_an_unsigned_helper_beside_a_signed_application()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var install = Path.GetDirectoryName(Signed("install", ElevatedUpdate.InstalledExecutableName))!;
+        var package = Path.GetDirectoryName(Signed("package", ElevatedUpdate.InstalledExecutableName))!;
+        Unsigned("package", ElevatedUpdate.HelperExecutableName);
+
+        Assert.False(ElevatedUpdate.KeepsTheSigner(install, package));
+    }
+
+    [Fact]
+    public void A_signed_installation_takes_an_update_from_the_same_signer()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var install = Path.GetDirectoryName(Signed("install", ElevatedUpdate.InstalledExecutableName))!;
+        var package = Path.GetDirectoryName(Signed("package", ElevatedUpdate.InstalledExecutableName))!;
+        Signed("package", ElevatedUpdate.HelperExecutableName);
+
+        Assert.True(ElevatedUpdate.KeepsTheSigner(install, package));
     }
 }
 

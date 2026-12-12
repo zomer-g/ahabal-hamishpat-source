@@ -155,8 +155,9 @@ dotnet publish src/Ahabal.Shell/Ahabal.Shell.csproj -c Release -r win-x64 --self
 ב‑`scripts/release.ps1` לריפו השחרורים, וכל התקנה מקבלת אותו כעדכון חתום
 ([`docs/UPDATES.md`](docs/UPDATES.md)). כל שחרור נושא רשומה ב‑`web/src/changelog/changelog.json`.
 
-**הגרסאות עד 0.7.1 אינן חתומות דיגיטלית**, ובמחשב שבו בקרת האפליקציות החכמה (Smart App Control)
-של Windows 11 פעילה הן נחסמות. חתימת קוד בתעודה של Certum מוכנה ותופעל מהגרסה הבאה.
+**מגרסה 0.7.2 התוכנה חתומה דיגיטלית** בתעודת חתימת קוד של Certum, על שם
+`Open Source Developer Gai Zomer`. הגרסאות עד 0.7.1 אינן חתומות, ובמחשב שבו בקרת האפליקציות
+החכמה (Smart App Control) של Windows 11 פעילה הן נחסמות.
 תעודת עורך הדין שבכרטיס החכם היא תעודת זהות
 אישית ואינה יכולה לחתום על קוד.
 

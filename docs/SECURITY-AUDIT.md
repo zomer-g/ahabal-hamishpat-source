@@ -17,7 +17,7 @@
 | S11 | **תוקן** | ת"ז סינתטיות · כלל ב‑`.gitleaks.toml` · ‏`IdNumberHygieneTests`. נמצאה ת"ז שנייה, של עורכת דין אחרת, והוחלפה יחד עם שמה, וגם טביעת אצבע מלאה של תעודה. ההיסטוריה לא שוכתבה, לפי ההחלטה |
 | S2 | **תוקן** | `Ahabal.Updater/` — ‏`AhabalUpdater.exe` ב‑NativeAOT · ‏`StartupHookSupport=false` בתוכנה |
 | S7 | **תוקן** | `expiresAt`/`product`/`channel` חתומים · תפוגה וגרסה ישנה הם "נכשל" · ‏`release.ps1 -Resign` |
-| S8 | **מוכן, כבוי** | `release.ps1 -CodeSigningThumbprint` · חסרה תעודה |
+| S8 | **מוכן, כבוי** | `release.ps1 -CodeSigningThumbprint` · Inno חותם את תוכנת ההתקנה וההסרה · `ElevatedUpdate` דורש אותו חותם · תעודת Certum בהנפקה (‏`docs/CODE-SIGNING.md`) |
 | S9 | **תוקן** | המפתח הראשי מוצפן (`3957334065db7063`) · מפתח גיבוי `337a53aa130ec42e` ב‑`ReleaseKeys.cs`, מוצפן ושמור מחוץ למחשב, במנהל סיסמאות |
 | S10 | **תוקן** | `AppPaths.UpdatesDirectory` תמיד בפרופיל |
 | S17 | **תוקן ברובו** | קריאת מניפסט חסומה תוך כדי זרימה · גבולות לפריסה · אין ADS. נשארו: גבול גוף בקשה כללי, ‏`PngPdfWriter` |

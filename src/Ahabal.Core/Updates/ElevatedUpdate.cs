@@ -85,6 +85,7 @@ public static class ElevatedUpdate
         5 => "הגרסה בחבילה אינה חדשה מזו המותקנת.",
         6 => "החבילה אינה מכילה תוכנית להרצה.",
         7 => "החלפת הקבצים בתיקיית ההתקנה נכשלה. הגרסה הקודמת נשארה במקומה.",
+        8 => "הגרסה החדשה אינה חתומה בידי מי שחתם על הגרסה המותקנת, ולכן העדכון לא הותקן.",
         _ => $"ההתקנה נכשלה (קוד {exitCode}).",
     };
 
@@ -256,6 +257,7 @@ public static class ElevatedUpdate
 
             PackageArchive.Unpack(workPackage, work);
             if (!PackageArchive.LooksInstallable(work, InstalledExecutableName)) return 6;
+            if (!KeepsTheSigner(installDirectory, work)) return 8;
 
             return Replace(work, installDirectory) ? 0 : 7;
         }
@@ -272,6 +274,30 @@ public static class ElevatedUpdate
             TryDeleteDirectory(work);
             TryDelete(workPackage);
         }
+    }
+
+    /// <summary>
+    /// Whether the unpacked executables are signed by whoever signed the installed application.
+    /// </summary>
+    /// <remarks>
+    /// The installed application is the reference, not this process: it is in the install folder,
+    /// which only an administrator can write, and an installation from before 0.7.0 runs this
+    /// step as the application itself. Both executables in the package are checked, because both
+    /// will run, and the helper runs as administrator. See <see cref="AuthenticodeSigner"/>.
+    /// </remarks>
+    internal static bool KeepsTheSigner(string installDirectory, string unpacked)
+    {
+        var installed = AuthenticodeSigner.Of(Path.Combine(installDirectory, InstalledExecutableName));
+        if (installed is null) return true;
+
+        foreach (var name in new[] { InstalledExecutableName, HelperExecutableName })
+        {
+            var offered = Path.Combine(unpacked, name);
+            if (name == HelperExecutableName && !File.Exists(offered)) continue;
+            if (!AuthenticodeSigner.Continues(installed, AuthenticodeSigner.Of(offered))) return false;
+        }
+
+        return true;
     }
 
 #if !AHABAL_UPDATER

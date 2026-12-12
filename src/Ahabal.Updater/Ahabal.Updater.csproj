@@ -42,5 +42,6 @@
     <Compile Include="..\Ahabal.Core\Updates\ReleaseManifest.cs" Link="Shared\ReleaseManifest.cs" />
     <Compile Include="..\Ahabal.Core\Updates\PackageArchive.cs" Link="Shared\PackageArchive.cs" />
     <Compile Include="..\Ahabal.Core\Updates\InstallMirror.cs" Link="Shared\InstallMirror.cs" />
+    <Compile Include="..\Ahabal.Core\Updates\AuthenticodeSigner.cs" Link="Shared\AuthenticodeSigner.cs" />
   </ItemGroup>
 </Project>

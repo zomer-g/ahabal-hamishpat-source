@@ -60,6 +60,15 @@ UninstallDisplayName={#AppName}
 CloseApplications=yes
 RestartApplications=no
 SetupLogging=yes
+; Authenticode, when build-installer.ps1 is given a certificate: it defines SignSetup and passes
+; the signtool command as /Sahabal=…. Inno then signs both the setup program and the uninstaller
+; it writes into the installation (unins000.exe), which is created during the build and so cannot
+; be signed afterwards. Smart App Control blocks an unsigned uninstaller just as it blocks an
+; unsigned program, and a lawyer would then be unable to remove the program.
+#ifdef SignSetup
+SignTool=ahabal
+SignedUninstaller=yes
+#endif
 
 [Languages]
 Name: "he"; MessagesFile: "compiler:Languages\Hebrew.isl"

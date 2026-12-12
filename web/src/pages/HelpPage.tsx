@@ -130,9 +130,9 @@ export default function HelpPage() {
         <p className="prose">
           בהפעלה הראשונה של קובץ ההתקנה ווינדוס עשוי להציג מסך כחול:{" "}
           <bdi>"Windows protected your PC"</bdi>. לחצו <bdi>More info</bdi> ואז{" "}
-          <bdi>Run anyway</bdi>. האזהרה מופיעה משום שהקובץ אינו חתום בתעודת חתימת קוד מסחרית,
-          ולכן ווינדוס אינו מזהה את המפרסם. היא אומרת דבר על היעדר תעודה בתשלום, לא על תוכן
-          הקובץ.
+          <bdi>Run anyway</bdi>. מגרסה 0.7.2 הקובץ חתום דיגיטלית, והמפרסם מופיע במסך כ־
+          <bdi>Open Source Developer Gai Zomer</bdi>. האזהרה עדיין עשויה להופיע עד שווינדוס יכיר
+          את התעודה, שהיא חדשה: היא אומרת דבר על מספר ההורדות שנספרו עד כה, לא על תוכן הקובץ.
         </p>
 
         <h3>עדכונים אחרי התקנה ב־Program Files</h3>
@@ -803,6 +803,11 @@ export default function HelpPage() {
             <tbody>
               <Row problem={<bdi>"Windows protected your PC"</bdi>}>
                 בהפעלת קובץ ההתקנה. לחצו <bdi>More info</bdi> ואז <bdi>Run anyway</bdi>.
+              </Row>
+              <Row problem='התוכנה לא נפתחת, ווינדוס אומר שהקובץ נחסם ("Smart App Control")'>
+                בקרת האפליקציות החכמה של Windows 11 חוסמת תוכנות שאינן חתומות דיגיטלית, וכך נחסמו
+                הגרסאות עד 0.7.1. מגרסה 0.7.2 התוכנה חתומה: הורידו את תוכנת ההתקנה האחרונה והריצו
+                אותה פעם אחת. התיקים לא נמחקים.
               </Row>
               <Row problem="חלון אישור מנהל של ווינדוס בכל עדכון">
                 מכוון, כשהתוכנה מותקנת ב־<bdi className="num is-path">Program Files</bdi>. אשרו.
