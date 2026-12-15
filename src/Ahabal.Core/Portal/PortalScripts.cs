@@ -205,6 +205,12 @@ public static class PortalScripts
           const rows = [...container.querySelectorAll('.ag-row')].map((row) => {
             const record = {};
 
+            // The row's place in the grid's model. ag-Grid draws only the rows in view, so
+            // a long page is read by scrolling, and this is what joins the pieces without
+            // dropping or doubling a row. A number, so it is never taken for a cell.
+            const at = row.getAttribute('row-index');
+            if (at !== null && at !== '' && !isNaN(+at)) record.__row_index = +at;
+
             [...row.querySelectorAll('.ag-cell')].forEach((cell, i) => {
               const key = cell.getAttribute('col-id') || ('col' + i);
               record[key] = text(cell);
@@ -231,16 +237,60 @@ public static class PortalScripts
             if (m) paging = { from: +m[1], to: +m[2], total: +m[3] };
           }
 
+          // Whether rows are hidden below the fold. A page of 197 cases is drawn as the 17
+          // that fit on screen, and the DOM holds nothing else.
+          const viewport = grid.querySelector('.ag-body-viewport');
+          const scroll = viewport
+            ? { top: viewport.scrollTop, height: viewport.scrollHeight, client: viewport.clientHeight }
+            : null;
+
           return JSON.stringify({
             ok: true,
             labels,
             headers: Object.values(labels),
             rowCount: rows.length,
             paging,
+            scroll,
             rows,
           });
         })(GRID_INDEX)
         """;
+
+    /// <summary>
+    /// Scrolls a grid's rows: to the top, or down by most of a screen.
+    /// </summary>
+    /// <remarks>
+    /// ag-Grid renders only the rows in view and those just beyond it. The case list shows a
+    /// whole page of 197 cases as one long scroll, of which the DOM holds 17 at a time — so
+    /// reading the DOM once returned 17 and the next button, correctly, said there was no next
+    /// page. Moving down by less than a screen leaves an overlap, and the row indexes remove it.
+    /// Scrolling is reading: it sends nothing to the server.
+    /// </remarks>
+    public static string ScrollGrid => $$"""
+        ((scrollIndex, scrollStep) => {
+          {{Docs}}
+          const grids = queryAll('.ag-root, [class*="ag-root"]');
+          const grid = grids[scrollIndex || 0];
+          const viewport = grid && grid.querySelector('.ag-body-viewport');
+          if (!viewport) return JSON.stringify({ moved: false, reason: 'no-viewport' });
+
+          const before = viewport.scrollTop;
+          viewport.scrollTop = scrollStep === 'top'
+            ? 0
+            : before + Math.max(1, Math.floor(viewport.clientHeight * 0.8));
+
+          return JSON.stringify({
+            moved: viewport.scrollTop !== before,
+            top: viewport.scrollTop,
+            height: viewport.scrollHeight,
+            client: viewport.clientHeight,
+          });
+        })(GRID_INDEX, 'STEP')
+        """;
+
+    /// <summary>Substitutes the grid index and direction into <see cref="ScrollGrid"/>.</summary>
+    public static string ScrollGridAt(int index, bool toTop) =>
+        ScrollGrid.Replace("GRID_INDEX", index.ToString()).Replace("'STEP'", toTop ? "'top'" : "'down'");
 
     /// <summary>
     /// Moves the grid to its next page and reports whether it could.

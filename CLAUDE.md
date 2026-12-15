@@ -116,6 +116,11 @@ npm run build --prefix web && npm run test --prefix web && npm run lint:contrast
   טבלת "כשמשהו לא עובד"), מעדכנים, ומסמנים ברשומת ה‑changelog `"releasesReadme": "updated"` — או
   `"reviewed"` כשנקרא ואין בו מה לשנות. **`release.ps1` מסרב לשחרר בלי הסימון**, ובפרסום הוא
   מעלה את הקובץ לריפו הציבורי ומוודא שהדף החי זהה לו; ‏`ChangelogTests` נכשל כשהסימון חסר.
+- **כל גרסה מעדכנת את קוד המקור הציבורי — בקומיט נקי אחד, לעולם לא בהיסטוריה.** תעודת Certum
+  מחייבת קוד פתוח, והוא ב‑[`zomer-g/ahabal-hamishpat-source`](https://github.com/zomer-g/ahabal-hamishpat-source).
+  בסוף `-Publish` רץ `scripts/publish-source.ps1`: עותק של `HEAD` בלי היסטוריה, סריקת פרטיות, ודחיפה
+  רק כשגיא מקליד את מספר הגרסה. **אין לדחוף אף ענף מהריפו הזה לריפו ציבורי** — בהיסטוריה שלו יש
+  מספרי תיק, שמות ות"ז אמיתיים (‏`docs/PRIVACY-SCAN-2026-12.md`). הקומיטים שם בלי שורת Co-Authored-By.
 
 מסמכים נוספים: `docs/INSTALLER.md` · `docs/PORTAL-MAP.md` · `docs/PORTAL-ROUTE.md` · `docs/CARD-NOTES.md` ·
 `docs/SIGNING-LOG.md` · `docs/UPDATES.md` · `docs/ACCESSIBILITY.md` · `docs/PRIVACY.md` ·

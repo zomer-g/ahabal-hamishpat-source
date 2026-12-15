@@ -30,6 +30,14 @@ public sealed class SyncJob
     public string? PortalStage { get; set; }
 
     /// <summary>
+    /// The protocols, decisions and judgment were already read from נט המשפט in this sync,
+    /// while the case was open for its pleas and motions — so the second opening that reads
+    /// them for a case the API refused is not needed. Internal state, not reported.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal bool PortalOnlyFoldersRead { get; set; }
+
+    /// <summary>
     /// Set when this job is fetching one document rather than syncing a case, and holds
     /// that document's portal key. Lets a second request for the same document join the
     /// fetch already running instead of queueing an identical one behind it.
@@ -229,6 +237,18 @@ public sealed class SyncJobs(
     /// on-disk interval below then covers restarts.
     /// </summary>
     private bool _portalCollectedThisSession;
+
+    /// <summary>
+    /// When "התיקים שלי" was last collected and saved, by any case's sync.
+    /// </summary>
+    /// <remarks>
+    /// What a pass over every case asks to know whether its first case already read the lists.
+    /// Each case of the pass is forced, and force used to mean the account-wide lists too — so
+    /// a pass over 14 cases read the same case list and hearings report 14 times, about four
+    /// seconds a case (165 times between 20.11 and 15.12), and longer once the list is read
+    /// whole rather than as the 17 rows in view.
+    /// </remarks>
+    private DateTimeOffset _listsCollectedAt = DateTimeOffset.MinValue;
 
     private readonly ConcurrentDictionary<string, SyncJob> _jobs = new();
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _cancellations = new();
@@ -803,8 +823,31 @@ public sealed class SyncJobs(
     /// brought nothing back *about that case*, and saying otherwise is how a freshness
     /// stamp ends up over an empty case file.
     /// </returns>
+    /// <summary>
+    /// Whether a case's sync can leave the account-wide lists — "התיקים שלי" and "הדיונים שלי" —
+    /// as they are.
+    /// </summary>
+    /// <remarks>
+    /// Collected earlier in the same pass beats everything, force included: force is about the
+    /// case in front of the user, and the lists are identical whichever case prompted them.
+    /// Otherwise a forced sync reads them, and an unforced one reads them once per process or
+    /// once per <see cref="PortalInterval"/>.
+    /// </remarks>
+    internal static bool AccountWideIsFresh(
+        bool listsFresh, bool force, bool collectedThisSession, TimeSpan sinceLastCollected) =>
+        listsFresh || (!force && (collectedThisSession || sinceLastCollected < PortalInterval));
+
+    /// <param name="listsFresh">
+    /// The account-wide lists were collected earlier in the same pass, so even a forced sync
+    /// leaves them alone. Force is about this case; the lists are the same for every case.
+    /// </param>
+    /// <param name="api">
+    /// The API half, running alongside, or null when the portal is the only source. Asked,
+    /// with the case still open, whether it refused the case — see ReadPortalOnlyFoldersAsync.
+    /// </param>
     private async Task<bool> CollectFromPortalAsync(
-        SyncJob job, string caseDisplay, bool force, CancellationToken cancellationToken)
+        SyncJob job, string caseDisplay, bool force, CancellationToken cancellationToken,
+        bool listsFresh, Task? api)
     {
         // Every exit from here is recorded.
         //
@@ -844,9 +887,8 @@ public sealed class SyncJobs(
         // The account-wide lists are the same whichever case prompted them, so they are
         // collected once per run and then left alone. The case detail below is not: it is
         // about the case in front of the user and is collected every time.
-        var accountWideIsFresh = !force
-            && (_portalCollectedThisSession
-                || DateTimeOffset.Now - LastCollected(snapshot) < PortalInterval);
+        var accountWideIsFresh = AccountWideIsFresh(
+            listsFresh, force, _portalCollectedThisSession, DateTimeOffset.Now - LastCollected(snapshot));
 
         // Named so the prompt is expected. An unexplained second PIN request reads as a
         // malfunction, and a lawyer who cancels it out of caution loses the collection.
@@ -863,6 +905,10 @@ public sealed class SyncJobs(
                 job.PortalStage = "אוסף מנט המשפט: התיקים שלי";
                 var cases = await collector.CollectMyCasesAsync(cancellationToken).ConfigureAwait(false);
                 var casesOutcome = PortalStore.MergeCases(snapshot, cases, identity);
+
+                // A list that did not arrive is not "collected": the next case of the pass
+                // tries again rather than inheriting the failure.
+                if (casesOutcome != PortalSaveOutcome.NotCollected) _listsCollectedAt = DateTimeOffset.Now;
                 PortalLog.Write(
                     $"סנכרון {job.Id}: התיקים שלי — {casesOutcome}, {cases.Rows.Count} שורות" +
                     (cases.Problem is not null ? $"; {cases.Problem}" : string.Empty));
@@ -889,8 +935,9 @@ public sealed class SyncJobs(
             job.PortalStage = $"אוסף מנט המשפט: דיונים, כתבי טענות ובקשות בתיק {caseDisplay}";
             // The case's own identity, not the pinned one. A case belongs to whichever
             // identity can see it, and the two are only the same when the lawyer has one.
-            var detail = await new PortalCaseCollector(portal)
-                { Identity = IdentityFor(job.CaseStorageKey) ?? identity }
+            var caseCollector = new PortalCaseCollector(portal)
+                { Identity = IdentityFor(job.CaseStorageKey) ?? identity };
+            var detail = await caseCollector
                 .CollectAsync(caseDisplay, cancellationToken)
                 .ConfigureAwait(false);
             var detailOutcome = PortalStore.MergeCaseDetail(snapshot, detail);
@@ -906,6 +953,29 @@ public sealed class SyncJobs(
             // stale data from being shown as current.
             PortalStore.Save(snapshot);
             PortalLog.Write($"סנכרון {job.Id}: portal.json נשמר.");
+
+            // The case is open. If the API has refused it by now — 158 syncs of 169 between
+            // 20.11 and 15.12 — read its protocols, decisions and judgment here, instead of
+            // opening it a second time for them once the sync is over. That second opening
+            // searched the case list, clicked the case and re-verified it, about three seconds a
+            // case. Not yet known means it stays for the second opening, as before.
+            if (detail.Problem is null
+                && await ApiRefusedAsync(api, ApiAnswerWait, cancellationToken).ConfigureAwait(false))
+            {
+                job.PortalStage = $"אוסף פרוטוקולים מנט המשפט בתיק {caseDisplay}";
+
+                try
+                {
+                    await ReadPortalOnlyFoldersAsync(job, caseDisplay, caseCollector, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // Not a failure of the case: what was read above is saved. Left unread, the
+                    // second opening tries again.
+                    PortalLog.Write($"פרוטוקולים: תיק {caseDisplay} — חריגה: {ex.Message}");
+                }
+            }
 
             // The case itself, not the account-wide lists beside it.
             return detail.Problem is null;
@@ -996,6 +1066,9 @@ public sealed class SyncJobs(
     private async Task CollectPortalProtocolsAsync(
         SyncJob job, TrackedCase tracked, CancellationToken cancellationToken)
     {
+        // Already read while the case was open for its pleas and motions.
+        if (job.PortalOnlyFoldersRead) return;
+
         var portal = portalFactory();
         if (portal is null || !portal.IsReady) return;
         if (!PortalWanted) return;
@@ -1017,50 +1090,8 @@ public sealed class SyncJobs(
                 return;
             }
 
-            var protocols = await collector
-                .CollectFolderAsync(PortalCaseCollector.Folder.Protocols, cancellationToken)
+            await ReadPortalOnlyFoldersAsync(job, tracked.Display, collector, cancellationToken)
                 .ConfigureAwait(false);
-
-            // The decisions and the judgment, for the same reason and in the same pass: the API
-            // is their source, and for this case it said no. Before 21.10 they were not read
-            // from here at all, so a case the API refuses — most of a practice — had no
-            // decision that was not given on a motion, and no judgment. 56001-12-22 showed
-            // motions up to December and nothing of the judgment of 8.5.2026.
-            job.PortalStage = $"אוסף החלטות ופסקי דין מנט המשפט בתיק {tracked.Display}";
-
-            var decisions = await collector
-                .CollectFolderAsync(PortalCaseCollector.Folder.Decisions, cancellationToken)
-                .ConfigureAwait(false);
-
-            var verdicts = await collector
-                .CollectFolderAsync(PortalCaseCollector.Folder.Verdicts, cancellationToken)
-                .ConfigureAwait(false);
-
-            var snapshot = PortalStore.Load();
-            var key = PortalCaseCollector.CoreNumber(tracked.Display);
-
-            if (snapshot.CaseDetails.TryGetValue(key, out var detail))
-            {
-                // A failed read leaves whatever the last good one produced, exactly as
-                // everywhere else here.
-                if (protocols.Rows.Count > 0 || detail.Protocols is null)
-                    detail.Protocols = protocols;
-
-                if (decisions.Rows.Count > 0 || detail.Decisions is null)
-                    detail.Decisions = decisions;
-
-                if (verdicts.Rows.Count > 0 || detail.Verdicts is null)
-                    detail.Verdicts = verdicts;
-
-                PortalStore.Save(snapshot);
-            }
-
-            PortalLog.Write(
-                $"פרוטוקולים: תיק {tracked.Display} — {protocols.Rows.Count} שורות" +
-                (protocols.Problem is not null ? $"; {protocols.Problem}" : ""));
-
-            PortalLog.Write(
-                $"החלטות ופסקי דין: תיק {tracked.Display} — החלטות {Describe(decisions)}, פסקי דין {Describe(verdicts)}.");
         }
         catch (OperationCanceledException)
         {
@@ -1075,6 +1106,89 @@ public sealed class SyncJobs(
             job.PortalStage = null;
         }
     }
+
+    /// <summary>
+    /// Reads the protocols, decisions and judgment of a case that is already open in the portal.
+    /// </summary>
+    /// <remarks>
+    /// The API is their source; these are read from נט המשפט only when it will not serve the
+    /// case, or is not in use. Called from two places: while the case is still open for its
+    /// pleas and motions, when the API has already said no by then — and otherwise from a
+    /// second opening once it has.
+    /// </remarks>
+    private async Task ReadPortalOnlyFoldersAsync(
+        SyncJob job, string caseDisplay, PortalCaseCollector collector, CancellationToken cancellationToken)
+    {
+        var protocols = await collector
+            .CollectFolderAsync(PortalCaseCollector.Folder.Protocols, cancellationToken)
+            .ConfigureAwait(false);
+
+        // The decisions and the judgment, for the same reason and in the same pass: the API
+        // is their source, and for this case it said no. Before 21.10 they were not read
+        // from here at all, so a case the API refuses — most of a practice — had no
+        // decision that was not given on a motion, and no judgment. 56001-12-22 showed
+        // motions up to December and nothing of the judgment of 8.5.2026.
+        job.PortalStage = $"אוסף החלטות ופסקי דין מנט המשפט בתיק {caseDisplay}";
+
+        var decisions = await collector
+            .CollectFolderAsync(PortalCaseCollector.Folder.Decisions, cancellationToken)
+            .ConfigureAwait(false);
+
+        var verdicts = await collector
+            .CollectFolderAsync(PortalCaseCollector.Folder.Verdicts, cancellationToken)
+            .ConfigureAwait(false);
+
+        var snapshot = PortalStore.Load();
+        var key = PortalCaseCollector.CoreNumber(caseDisplay);
+
+        if (snapshot.CaseDetails.TryGetValue(key, out var detail))
+        {
+            // A failed read leaves whatever the last good one produced, exactly as
+            // everywhere else here.
+            if (protocols.Rows.Count > 0 || detail.Protocols is null)
+                detail.Protocols = protocols;
+
+            if (decisions.Rows.Count > 0 || detail.Decisions is null)
+                detail.Decisions = decisions;
+
+            if (verdicts.Rows.Count > 0 || detail.Verdicts is null)
+                detail.Verdicts = verdicts;
+
+            PortalStore.Save(snapshot);
+        }
+
+        job.PortalOnlyFoldersRead = true;
+
+        PortalLog.Write(
+            $"פרוטוקולים: תיק {caseDisplay} — {protocols.Rows.Count} שורות" +
+            (protocols.Problem is not null ? $"; {protocols.Problem}" : ""));
+
+        PortalLog.Write(
+            $"החלטות ופסקי דין: תיק {caseDisplay} — החלטות {Describe(decisions)}, פסקי דין {Describe(verdicts)}.");
+    }
+
+    /// <summary>
+    /// Whether the API half has already refused the case, waiting a short while for it to say.
+    /// </summary>
+    /// <remarks>
+    /// Null API means the portal is the only source, so the answer is yes. A refusal is quick —
+    /// one SOAP round trip — while a case the API serves goes on to download its documents, so
+    /// a short wait catches nearly every refusal and costs a case the API serves only that wait.
+    /// An answer that is still pending is "not known", and the second opening stays as it was.
+    /// </remarks>
+    internal static async Task<bool> ApiRefusedAsync(Task? api, TimeSpan wait, CancellationToken cancellationToken)
+    {
+        if (api is null) return true;
+
+        if (!api.IsCompleted)
+            await Task.WhenAny(api, Task.Delay(wait, cancellationToken)).ConfigureAwait(false);
+
+        return api.IsFaulted
+            && api.Exception?.InnerExceptions.Any(e => e is NetHamishpatException) == true;
+    }
+
+    /// <summary>How long the portal half waits, with the case open, to learn whether the API refused it.</summary>
+    private static readonly TimeSpan ApiAnswerWait = TimeSpan.FromSeconds(3);
 
     /// <summary>
     /// Gets both PIN prompts answered before the parallel work begins.
@@ -1122,7 +1236,8 @@ public sealed class SyncJobs(
             .DefaultIfEmpty(DateTimeOffset.MinValue)
             .Max();
 
-    private async Task RunAsync(SyncJob job, bool force, CancellationToken cancellationToken)
+    private async Task RunAsync(
+        SyncJob job, bool force, CancellationToken cancellationToken, bool listsFresh = false)
     {
         if (!await TakeTheCardAsync(job, cancellationToken).ConfigureAwait(false)) return;
         try
@@ -1174,7 +1289,7 @@ public sealed class SyncJobs(
             // What the API has no operation for — the case list with its names, hearings,
             // pleas and motions. It never fails the job: an unreachable portal is a
             // smaller result, not a failed sync.
-            var portal = CollectFromPortalAsync(job, tracked.Display, force, cancellationToken);
+            var portal = CollectFromPortalAsync(job, tracked.Display, force, cancellationToken, listsFresh, api);
 
             // The portal half only ever adds; the API half is allowed to say no.
             //
@@ -2326,6 +2441,10 @@ public sealed class SyncJobs(
                 .GroupBy(c => c.PortalIdentity)
                 .OrderBy(g => g.Key ?? string.Empty);
 
+            // The account-wide lists, once per pass: by whichever case first manages to read
+            // them, and by nobody after. See _listsCollectedAt.
+            var passStarted = DateTimeOffset.Now;
+
             foreach (var tracked in byIdentity.SelectMany(g => g))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -2352,7 +2471,8 @@ public sealed class SyncJobs(
                 // records it against the case it belongs to, so a case נט המשפט refuses no
                 // longer ends the pass — which is how a run stopped at 5 of 10 with nothing
                 // to say for the other five.
-                await SyncOneAsync(tracked, cancellationToken).ConfigureAwait(false);
+                await SyncOneAsync(tracked, cancellationToken, listsFresh: _listsCollectedAt >= passStarted)
+                    .ConfigureAwait(false);
 
                 job.Completed++;
             }
@@ -2530,7 +2650,7 @@ public sealed class SyncJobs(
     /// in flight — while a case that cancels itself, as one that loses the portal does, is
     /// contained by RunAsync and does not end the pass.
     /// </remarks>
-    private async Task SyncOneAsync(TrackedCase tracked, CancellationToken passToken)
+    private async Task SyncOneAsync(TrackedCase tracked, CancellationToken passToken, bool listsFresh = false)
     {
         var job = new SyncJob
         {
@@ -2550,7 +2670,7 @@ public sealed class SyncJobs(
         // RunAsync catches everything it can fail on and records the outcome against the
         // case, so there is deliberately no catch here: anything that got past it is a bug
         // in this class, and swallowing it a second time would hide it.
-        await RunAsync(job, force: true, cancellation.Token).ConfigureAwait(false);
+        await RunAsync(job, force: true, cancellation.Token, listsFresh).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -319,6 +319,41 @@ public class PortalIdentityTests
     }
 
     [Fact]
+    public void A_narrowed_search_adds_to_an_identitys_list_and_removes_nothing()
+    {
+        var snapshot = new PortalSnapshot();
+
+        PortalStore.MergeCases(
+            snapshot, CaseList(("80001-05-24", "ישן"), ("81001-11-26", "קיים")), Lawyer);
+
+        // The case search reads only the months around one number. What it found is added;
+        // what it could not have seen stays.
+        var added = PortalStore.AddCases(
+            snapshot, CaseList(("90001-12-26", "חדש"), ("81001-11-26", "קיים, מעודכן")), Lawyer);
+
+        Assert.Equal(1, added);
+        Assert.Equal(3, snapshot.Cases.Count);
+        Assert.Single(snapshot.Cases, c => c.CaseNumber.Contains("80001"));
+        Assert.Single(snapshot.Cases, c => c.CaseNumber.Contains("90001") && c.Identity == Lawyer);
+        Assert.Equal("קיים, מעודכן", snapshot.Cases.Single(c => c.CaseNumber.Contains("81001")).CaseName);
+    }
+
+    [Fact]
+    public void A_narrowed_search_that_found_nothing_clears_nothing()
+    {
+        var snapshot = new PortalSnapshot();
+
+        PortalStore.MergeCases(snapshot, CaseList(("80001-05-24", "ישן")), Lawyer);
+
+        PortalStore.AddCases(
+            snapshot,
+            new PortalResult { What = "התיקים שלי", Success = true, GenuinelyEmpty = true },
+            Lawyer);
+
+        Assert.Single(snapshot.Cases);
+    }
+
+    [Fact]
     public void A_failed_collection_still_leaves_every_identity_alone()
     {
         var snapshot = new PortalSnapshot();

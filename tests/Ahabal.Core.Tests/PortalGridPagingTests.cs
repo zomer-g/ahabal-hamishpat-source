@@ -96,6 +96,156 @@ public class PortalGridPagingTests
             TimeSpan timeout, CancellationToken cancellationToken = default) => Task.FromResult(Count * RowsPerItem);
     }
 
+    /// <summary>
+    /// One page holding every row, of which only the rows in view are drawn — how ag-Grid
+    /// shows the case list: 197 cases on a page, 17 in the DOM.
+    /// </summary>
+    private sealed class VirtualGrid : RecordingBrowser
+    {
+        public required int Rows { get; init; }
+        public int InView { get; init; } = 17;
+
+        /// <summary>Screens after which the grid stops drawing the rows it scrolled to.</summary>
+        public int? StopsDrawingAfter { get; init; }
+
+        /// <summary>Whether drawn rows carry their row-index.</summary>
+        public bool Indexed { get; init; } = true;
+
+        public int Top { get; private set; }
+        public int Scrolls { get; private set; }
+        public int NextClicks { get; private set; }
+
+        private int Drawn { get; set; }
+
+        public override Task<string> EvaluateAsync(
+            string script, CancellationToken cancellationToken = default)
+        {
+            if (script.Contains("scrollStep", StringComparison.Ordinal))
+            {
+                var before = Top;
+                // The direction is the call's last argument. The script's own body mentions
+                // 'top' too, so looking anywhere else reads every scroll as one to the top.
+                if (script.TrimEnd().EndsWith("'top')", StringComparison.Ordinal))
+                {
+                    Top = 0;
+                    Drawn = 0;
+                }
+                else
+                {
+                    Scrolls++;
+                    // Most of a screen, as the real script moves.
+                    Top = Math.Min(Rows - InView, Top + InView * 8 / 10);
+                    if (StopsDrawingAfter is not int stop || Scrolls <= stop) Drawn = Top;
+                }
+
+                return Task.FromResult(JsonSerializer.Serialize(new { moved = Top != before, top = Top }));
+            }
+
+            if (script.Contains("clicked", StringComparison.Ordinal))
+            {
+                NextClicks++;
+                return Task.FromResult("""{"clicked":false,"reason":"last-page"}""");
+            }
+
+            if (!script.Contains("gridIndex", StringComparison.Ordinal))
+                return base.EvaluateAsync(script, cancellationToken);
+
+            if (!script.TrimEnd().EndsWith(")(0)", StringComparison.Ordinal))
+                return Task.FromResult("""{"ok":false,"error":"grid-not-found","gridCount":1}""");
+
+            // Drawn out of order, as ag-Grid appends recycled rows wherever it likes.
+            var rows = Enumerable.Range(Drawn, Math.Min(InView, Rows - Drawn))
+                .Reverse()
+                .Select(n => Indexed
+                    ? (object)new Dictionary<string, object>
+                    {
+                        ["__row_index"] = n,
+                        ["CaseDisplayIdentifier"] = $"{10000 + n}-01-24",
+                    }
+                    : new Dictionary<string, object> { ["CaseDisplayIdentifier"] = $"{10000 + n}-01-24" });
+
+            const int rowHeight = 10;
+            return Task.FromResult(JsonSerializer.Serialize(new
+            {
+                ok = true,
+                labels = new Dictionary<string, string> { ["CaseDisplayIdentifier"] = "מספר תיק" },
+                paging = new { from = 1, to = Rows, total = Rows },
+                scroll = new { top = Top * rowHeight, height = Rows * rowHeight, client = InView * rowHeight },
+                rows,
+            }));
+        }
+
+        public override Task<int> WaitForRowsAsync(
+            TimeSpan timeout, CancellationToken cancellationToken = default) => Task.FromResult(InView);
+    }
+
+    [Fact]
+    public async Task Reads_the_rows_of_a_long_page_that_the_grid_has_not_drawn()
+    {
+        Quiet();
+        // 15.12: the personal identity's case list, 197 cases on one page, read as the 17
+        // in view — in every sync since at least 19.11. The next button was right to be
+        // disabled; there was no next page, only rows below the fold.
+        var browser = new VirtualGrid { Rows = 197 };
+
+        var grid = await new PortalGridReader(browser).ReadFirstPopulatedAsync();
+
+        Assert.NotNull(grid);
+        Assert.Null(grid.Problem);
+        Assert.Equal(197, grid.Rows.Count);
+
+        // In the grid's order, each once, though drawn backwards and with overlap.
+        Assert.Equal(
+            Enumerable.Range(0, 197).Select(n => $"{10000 + n}-01-24"),
+            grid.Rows.Select(r => r.Get("CaseDisplayIdentifier", "מספר תיק")));
+
+        // Left at the top for whatever reads the page next, and no click on the live site.
+        Assert.Equal(0, browser.Top);
+        Assert.Equal(0, browser.NextClicks);
+    }
+
+    [Fact]
+    public async Task A_page_that_fits_on_screen_is_not_scrolled()
+    {
+        Quiet();
+        var browser = new VirtualGrid { Rows = 12 };
+
+        var grid = await new PortalGridReader(browser).ReadFirstPopulatedAsync();
+
+        Assert.Equal(12, grid!.Rows.Count);
+        Assert.Null(grid.Problem);
+        Assert.Equal(0, browser.Scrolls);
+    }
+
+    [Fact]
+    public async Task Rows_the_grid_never_drew_are_named_rather_than_passed_over()
+    {
+        Quiet();
+        // The grid scrolls but stops painting: what arrives has a hole in it, and a list
+        // with a hole must not be saved as the whole list.
+        var browser = new VirtualGrid { Rows = 197, StopsDrawingAfter = 2 };
+
+        var grid = await new PortalGridReader(browser).ReadFirstPopulatedAsync();
+
+        Assert.NotNull(grid);
+        Assert.NotNull(grid.Problem);
+        Assert.True(grid.Rows.Count < 197);
+    }
+
+    [Fact]
+    public async Task Rows_without_an_index_are_not_scrolled_and_the_shortfall_is_reported()
+    {
+        Quiet();
+        // Nothing to join screens by, so no joining — and the summary still says 197.
+        var browser = new VirtualGrid { Rows = 197, Indexed = false };
+
+        var grid = await new PortalGridReader(browser).ReadFirstPopulatedAsync();
+
+        Assert.Equal(17, grid!.Rows.Count);
+        Assert.Contains("מתוך 197", grid.Problem);
+        Assert.Equal(0, browser.Scrolls);
+    }
+
     private static void Quiet() => PortalLog.Sink = _ => { };
 
     [Fact]

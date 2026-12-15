@@ -250,6 +250,62 @@ public sealed class SyncJobSlotTests : IDisposable
     }
 
     [Fact]
+    public void A_pass_reads_the_account_wide_lists_once_and_not_once_per_case()
+    {
+        // 20.11–15.12: every case of a pass is forced, and force used to re-read the case list
+        // and the hearings report for each one — 165 times, about four seconds a case.
+        var longAgo = TimeSpan.FromDays(1);
+
+        // The pass's first case: nothing read yet, forced — read them.
+        Assert.False(SyncJobs.AccountWideIsFresh(listsFresh: false, force: true, false, longAgo));
+
+        // Every case after it: already read in this pass — forced or not, leave them.
+        Assert.True(SyncJobs.AccountWideIsFresh(listsFresh: true, force: true, true, TimeSpan.Zero));
+
+        // A single case the lawyer asked for outside a pass is still forced through.
+        Assert.False(SyncJobs.AccountWideIsFresh(listsFresh: false, force: true, true, TimeSpan.Zero));
+
+        // And an unforced sync keeps the old rule: once per process or per half hour.
+        Assert.True(SyncJobs.AccountWideIsFresh(false, false, collectedThisSession: true, longAgo));
+        Assert.True(SyncJobs.AccountWideIsFresh(false, false, false, TimeSpan.FromMinutes(5)));
+        Assert.False(SyncJobs.AccountWideIsFresh(false, false, false, longAgo));
+    }
+
+    [Fact]
+    public async Task A_case_the_API_refused_is_finished_while_it_is_still_open()
+    {
+        // 20.11–15.12: the API refused 158 of 169 syncs, and each of those cases was opened a
+        // second time, after the sync, only to read its protocols, decisions and judgment.
+        var wait = TimeSpan.FromMilliseconds(200);
+
+        // Refused already: read them now.
+        var refused = Task.FromException(new Core.Errors.CaseNotPermittedException("5893", "המשתמש אינו מורשה לתיק"));
+        Assert.True(await SyncJobs.ApiRefusedAsync(refused, wait, default));
+
+        // Refused a moment later, within the wait: still read now.
+        var late = Task.Run(async () =>
+        {
+            await Task.Delay(50);
+            throw new Core.Errors.CaseNotPermittedException("5893", null);
+        });
+        Assert.True(await SyncJobs.ApiRefusedAsync(late, wait, default));
+
+        // No API in use: the portal is the only source, read them now.
+        Assert.True(await SyncJobs.ApiRefusedAsync(null, wait, default));
+
+        // Served: the API has them, in a better form.
+        Assert.False(await SyncJobs.ApiRefusedAsync(Task.CompletedTask, wait, default));
+
+        // Still downloading after the wait: not known, so the second opening decides later.
+        var slow = new TaskCompletionSource();
+        Assert.False(await SyncJobs.ApiRefusedAsync(slow.Task, wait, default));
+
+        // A card that failed is not a refusal of the case.
+        var card = Task.FromException(new Core.Errors.CardUnavailableException("הכרטיס הוצא"));
+        Assert.False(await SyncJobs.ApiRefusedAsync(card, wait, default));
+    }
+
+    [Fact]
     public void The_screens_can_still_find_whichever_is_running()
     {
         // The banner and the case cards read "the background job" by its IsSweep flag rather

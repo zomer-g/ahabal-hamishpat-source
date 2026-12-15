@@ -368,18 +368,30 @@ public static class ApiEndpoints
                 var report = new List<IdentityProbe>();
                 var core = PortalCaseCollector.CoreNumber(key!.Display);
 
+                // From the month before the one the number was opened in, as opening a case
+                // already does. Searched from 2000, one identity's list is 197 cases over pages
+                // that stopped being read after 17, and a case opened that month, on that
+                // identity, was reported as listed nowhere.
+                var narrowed = PortalCaseListRange.SearchFromFor(key!.Display);
+
                 foreach (var identity in list.Identities)
                 {
                     http.RequestAborted.ThrowIfCancellationRequested();
 
-                    var result = await new PortalCollector(portal) { Identity = identity.Value }
+                    var result = await new PortalCollector(portal)
+                        {
+                            Identity = identity.Value,
+                            CasesFrom = narrowed ?? PortalCaseListRange.DefaultFrom,
+                        }
                         .CollectMyCasesAsync(http.RequestAborted);
 
                     // Kept, scoped to this identity. The lists were fetched at the cost of a
                     // navigation each; throwing them away would mean paying it again for the
                     // next number typed in, and the store is built to hold several side by
-                    // side precisely for this.
-                    PortalStore.MergeCases(snapshot, result, identity.Value);
+                    // side precisely for this. A narrowed list only adds: it knows nothing of
+                    // the cases opened outside its months, and must not erase them.
+                    if (narrowed is null) PortalStore.MergeCases(snapshot, result, identity.Value);
+                    else PortalStore.AddCases(snapshot, result, identity.Value);
 
                     var found = result.Rows
                         .Select(r => PortalMapper.ToCase(r, result.CollectedAt))

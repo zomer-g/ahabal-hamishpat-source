@@ -84,6 +84,51 @@ public static class PortalStore
     public static DateTime WrittenAt() => System.IO.File.GetLastWriteTimeUtc(File);
 
     /// <summary>
+    /// Adds the cases of a narrowed collection to an identity's list, and removes nothing.
+    /// </summary>
+    /// <remarks>
+    /// For a list searched over part of the opening dates — the case search reads only the
+    /// months around one case's number. Such a list is complete about those months and
+    /// silent about every other, so handing it to <see cref="MergeCases"/> would replace a
+    /// list of hundreds with the handful it found, and an empty month would clear the
+    /// identity altogether. A case already held is refreshed in place.
+    /// </remarks>
+    /// <returns>How many cases were not on the list before.</returns>
+    public static int AddCases(PortalSnapshot snapshot, PortalResult result, string? identity)
+    {
+        if (!result.Success) return 0;
+
+        var found = result.Rows
+            .Select(r => PortalMapper.ToCase(r, result.CollectedAt))
+            .OfType<PortalCase>()
+            .Select(c => c with { Identity = identity })
+            .ToList();
+
+        var added = 0;
+        var cases = snapshot.Cases.ToList();
+
+        foreach (var c in found)
+        {
+            var core = PortalCaseCollector.CoreNumber(c.CaseNumber);
+            var at = cases.FindIndex(x =>
+                x.Identity == identity && PortalCaseCollector.CoreNumber(x.CaseNumber) == core);
+
+            if (at >= 0)
+            {
+                cases[at] = c;
+            }
+            else
+            {
+                cases.Add(c);
+                added++;
+            }
+        }
+
+        snapshot.Cases = cases;
+        return added;
+    }
+
+    /// <summary>
     /// Folds a case collection into the snapshot, keeping what is there if it cannot.
     /// </summary>
     /// <param name="identity">

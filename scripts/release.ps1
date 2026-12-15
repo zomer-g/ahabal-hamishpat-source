@@ -111,7 +111,25 @@ function Invoke-ManifestSignature([string]$ManifestPath, [string]$SignaturePath)
         throw "לא נמצא מפתח חתימה ב-$Key. הריצו קודם .\scripts\new-release-key.ps1."
     }
 
-    $out = & dotnet run (Join-Path $PSScriptRoot 'release-crypto.cs') -- sign $Key $ManifestPath $SignaturePath
+    # Built here and signed with the same certificate as the application, then run through
+    # dotnet.exe. `dotnet run` rebuilt it into %TEMP% as an unsigned DLL whenever the SDK or
+    # the file changed, and Smart App Control in enforcement mode blocked that DLL too ("An
+    # Application Control policy has blocked this file") — at the very last step of a
+    # release, after everything else had been built and signed. Signed, it runs.
+    $cryptoDir = Join-Path ([IO.Path]::GetTempPath()) "ahabal-release-crypto-$PID"
+    Remove-Item -LiteralPath $cryptoDir -Recurse -Force -ErrorAction SilentlyContinue
+    & dotnet build (Join-Path $PSScriptRoot 'release-crypto.cs') -o $cryptoDir --nologo -v q | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "בניית כלי החתימה (release-crypto.cs) נכשלה." }
+    $cryptoDll = Join-Path $cryptoDir 'release-crypto.dll'
+    $signtoolVar = Get-Variable -Name signtool -Scope Script -ErrorAction SilentlyContinue
+    if ($signtoolVar -and $signtoolVar.Value) { Invoke-CodeSignature @($cryptoDll) }
+
+    try {
+        $out = & dotnet $cryptoDll sign $Key $ManifestPath $SignaturePath
+    }
+    finally {
+        Remove-Item -LiteralPath $cryptoDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
     if ($LASTEXITCODE -eq 3) { throw "מפתח החתימה אינו מוצפן. הצפינו אותו פעם אחת: .\scripts\new-release-key.ps1 -Encrypt" }
     if ($LASTEXITCODE -ne 0) { throw "החתימה נכשלה." }
 
@@ -501,3 +519,18 @@ else {
 
 Write-Host ""
 Write-Host "פורסם. כל התקנה תמצא את הגרסה בבדיקה הבאה שלה." -ForegroundColor Green
+
+# --- 6. Source --------------------------------------------------------------------------
+# The Certum Open Source certificate holds only while the code is public, so every release
+# brings zomer-g/ahabal-hamishpat-source up to it — one clean commit, scanned, pushed only when
+# Guy types the version back. A failure here is reported and nothing else: the release above
+# is already out and correct.
+
+Write-Host ""
+try {
+    & (Join-Path $PSScriptRoot 'publish-source.ps1') -Version $Version
+}
+catch {
+    Write-Host "הגרסה פורסמה, אבל עדכון קוד המקור הציבורי לא הושלם: $($_.Exception.Message)" -ForegroundColor Yellow
+    Write-Host "להשלמה: .\scripts\publish-source.ps1 -Version $Version" -ForegroundColor Yellow
+}
