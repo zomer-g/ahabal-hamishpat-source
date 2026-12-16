@@ -25,6 +25,9 @@ public sealed class GridContent
     /// </remarks>
     public int? To { get; init; }
 
+    /// <summary>The first item this page shows, from the same summary — "6 עד 10 מתוך 50" says 6.</summary>
+    internal int? From { get; init; }
+
     /// <summary>Set when the rows are known to be incomplete, and why.</summary>
     public string? Problem { get; init; }
 
@@ -181,11 +184,14 @@ public sealed class PortalGridReader(IPortalBrowser browser)
 
         int? total = null;
         int? to = null;
+        int? from = null;
         if (root.TryGetProperty("paging", out var paging) && paging.ValueKind == JsonValueKind.Object)
         {
             total = paging.GetProperty("total").GetInt32();
             if (paging.TryGetProperty("to", out var last) && last.ValueKind == JsonValueKind.Number)
                 to = last.GetInt32();
+            if (paging.TryGetProperty("from", out var start) && start.ValueKind == JsonValueKind.Number)
+                from = start.GetInt32();
         }
 
         // A couple of pixels of slack: borders make a grid that fits report itself a hair taller.
@@ -201,6 +207,7 @@ public sealed class PortalGridReader(IPortalBrowser browser)
             Rows = rows,
             Total = total,
             To = to,
+            From = from,
             RowIndexes = indexes,
             ScrollsFurther = further,
         };
@@ -210,21 +217,33 @@ public sealed class PortalGridReader(IPortalBrowser browser)
     private const int MaxScrolls = 400;
 
     /// <summary>
-    /// Reads the rows of the page on screen that ag-Grid has not drawn, by scrolling to them.
+    /// Reads the rows of the page on screen that ag-Grid has not drawn.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// The grid draws only what is in view. The case list puts 197 cases on one page and
-    /// drew 17, the next button was rightly disabled, and every sync since stored 17 cases as
-    /// the identity's whole list — with a note saying so that nothing acted on. Rows are
-    /// joined by their <c>row-index</c>, so the overlap between screens is not counted twice,
-    /// and returned in that order. A page that fits on screen is returned untouched, and so is
-    /// one whose rows carry no index — there would be no way to join them.
+    /// drew 17, the next button was rightly disabled, and every sync stored 17 cases as the
+    /// identity's whole list. Rows are joined by their <c>row-index</c>, so the overlap between
+    /// reads is not counted twice, and returned in that order.
+    /// </para>
+    /// <para>
+    /// Three ways in, each tried only while rows are still missing (see
+    /// <see cref="PortalScripts.ScrollGrid"/>): scroll, stretch the grid so it draws every
+    /// row, and the down arrow. 0.7.3 had only the first, asked whether one element scrolled,
+    /// was told no, and returned the 17 without a word. "Missing" is the page's own summary —
+    /// "1 עד 197" is 197 rows on this page — so a page that fits is returned untouched, and so
+    /// is one whose rows carry no index: there would be no way to join them.
+    /// </para>
     /// </remarks>
     private async Task<GridContent> ReadScrolledAsync(
         GridContent page, CancellationToken cancellationToken)
     {
-        if (!page.ScrollsFurther || page.Rows.Count == 0 || page.RowIndexes.Any(i => i is null))
+        if (page.Rows.Count == 0 || page.RowIndexes.Any(i => i is null))
             return page;
+
+        // Items, not rows, on grids that group — but never more items than rows, so a short
+        // count here is always a real shortfall.
+        int? expected = page.From is int from && page.To is int to && to >= from ? to - from + 1 : null;
 
         var byIndex = new SortedDictionary<int, PortalRow>();
         void Take(GridContent g)
@@ -233,53 +252,105 @@ public sealed class PortalGridReader(IPortalBrowser browser)
                 if (g.RowIndexes[i] is int at) byIndex[at] = g.Rows[i];
         }
 
+        bool Short() => expected is int e && byIndex.Count < e;
+
         Take(page);
+        if (!page.ScrollsFurther && !Short()) return page;
+
         string? problem = null;
+        var tried = new List<string>();
 
-        for (var step = 0; step < MaxScrolls; step++)
+        // 1. Scrolling, where something in the grid scrolls.
+        if (page.ScrollsFurther)
         {
-            var moved = await ScrollAsync(page.Index, toTop: false, cancellationToken).ConfigureAwait(false);
-            if (!moved) break;
-
-            // The grid draws the newly visible rows on its next frame. Wait for one we have
-            // not seen rather than guessing at a delay.
-            var before = byIndex.Count;
-            GridContent? next = null;
-
-            for (var attempt = 0; attempt < 10; attempt++)
+            tried.Add("גלילה");
+            for (var step = 0; step < MaxScrolls; step++)
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(150), cancellationToken).ConfigureAwait(false);
+                var moved = await MoveAsync(page.Index, "down", cancellationToken).ConfigureAwait(false);
+                if (!moved) break;
 
-                next = await ReadPageAsync(page.Index, cancellationToken).ConfigureAwait(false);
+                var before = byIndex.Count;
+                var next = await WaitForMoreAsync(page.Index, Take, () => byIndex.Count, before, 10, cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (next is null)
+                {
+                    problem = $"נאספו {byIndex.Count} שורות; הרשת נעלמה בזמן הגלילה.";
+                    break;
+                }
+
+                // The view moved and nothing new was drawn into it. Not the end of the list —
+                // that is a scroll that cannot move — but a grid that stopped painting.
+                if (byIndex.Count == before)
+                {
+                    problem = $"נאספו {byIndex.Count} שורות; הגלילה לא הציגה שורות נוספות.";
+                    break;
+                }
+
+                if (!next.ScrollsFurther) break;
+            }
+        }
+
+        // 2. Stretch the grid's box until every row of the page fits, then put it back.
+        if (Short() && expected is int want)
+        {
+            tried.Add("הגדלה");
+            if (await MoveAsync(page.Index, $"grow:{want}", cancellationToken).ConfigureAwait(false))
+            {
+                try
+                {
+                    for (var round = 0; round < 3 && Short(); round++)
+                    {
+                        var before = byIndex.Count;
+                        await WaitForMoreAsync(page.Index, Take, () => byIndex.Count, before, 10, cancellationToken)
+                            .ConfigureAwait(false);
+                        if (byIndex.Count == before) break;
+                    }
+                }
+                finally
+                {
+                    await MoveAsync(page.Index, "shrink", CancellationToken.None).ConfigureAwait(false);
+                }
+            }
+        }
+
+        // 3. The down arrow, ten rows at a time, as a person would page through it.
+        if (Short())
+        {
+            tried.Add("מקלדת");
+            var stalls = 0;
+            for (var step = 0; step < MaxScrolls && Short(); step++)
+            {
+                await MoveAsync(page.Index, "keys", cancellationToken).ConfigureAwait(false);
+
+                var before = byIndex.Count;
+                var next = await WaitForMoreAsync(page.Index, Take, () => byIndex.Count, before, 5, cancellationToken)
+                    .ConfigureAwait(false);
                 if (next is null) break;
 
-                Take(next);
-                if (byIndex.Count > before) break;
+                stalls = byIndex.Count == before ? stalls + 1 : 0;
+                if (stalls >= 2) break;
             }
-
-            if (next is null)
-            {
-                problem = $"נאספו {byIndex.Count} שורות; הרשת נעלמה בזמן הגלילה.";
-                break;
-            }
-
-            // The view moved and nothing new was drawn into it. Not the end of the list —
-            // that is a scroll that cannot move — but a grid that stopped painting.
-            if (byIndex.Count == before)
-            {
-                problem = $"נאספו {byIndex.Count} שורות; הגלילה לא הציגה שורות נוספות.";
-                break;
-            }
-
-            if (!next.ScrollsFurther) break;
         }
 
         // Back to the top, so the next button and the next read meet the page as it was.
-        await ScrollAsync(page.Index, toTop: true, cancellationToken).ConfigureAwait(false);
+        await MoveAsync(page.Index, "top", cancellationToken).ConfigureAwait(false);
 
-        // Indexes run from zero without a gap on a page that was read whole. A gap is a
-        // screen the grid never drew in time, and it is named rather than passed over.
-        if (problem is null && byIndex.Count > 0)
+        // Whatever the means, the page's own count decides. A scroll that stalled and was then
+        // made good by stretching the grid is not a problem; any shortfall left is one.
+        if (expected is int wanted)
+        {
+            problem = byIndex.Count < wanted
+                ? $"נאספו {byIndex.Count} מתוך {wanted} שורות בעמוד (נוסו: {string.Join(", ", tried)})."
+                : null;
+        }
+
+        // Indexes run without a gap on a page that was read whole — on a page that does not
+        // say how many rows it holds. Where it does, the count above decides: the motions
+        // grid numbers its unfolded detail rows ("פירוט") in the same sequence and draws them
+        // in another container, so its centre rows have gaps that are not missing rows. 16.12,
+        // live: "11–15 מתוך 18", 17 rows, a gap of 4 — and a whole list held back as partial.
+        if (problem is null && expected is null && byIndex.Count > 0)
         {
             var first = byIndex.Keys.First();
             var last = byIndex.Keys.Last();
@@ -288,6 +359,8 @@ public sealed class PortalGridReader(IPortalBrowser browser)
                 problem = $"נאספו {byIndex.Count} שורות; בגלילה חסרות {last - first + 1 - byIndex.Count} שורות באמצע.";
         }
 
+        if (problem is not null) await LogMeasurementAsync(page, byIndex.Count, cancellationToken).ConfigureAwait(false);
+
         return new GridContent
         {
             Index = page.Index,
@@ -295,15 +368,50 @@ public sealed class PortalGridReader(IPortalBrowser browser)
             Rows = [.. byIndex.Values],
             Total = page.Total,
             To = page.To,
+            From = page.From,
             RowIndexes = [.. byIndex.Keys.Select(k => (int?)k)],
             Problem = problem,
         };
     }
 
-    private async Task<bool> ScrollAsync(int index, bool toTop, CancellationToken cancellationToken)
+    /// <summary>
+    /// Reads the grid until it shows a row not yet taken, or the attempts run out.
+    /// </summary>
+    /// <returns>The last read, or null when the grid is gone.</returns>
+    private async Task<GridContent?> WaitForMoreAsync(
+        int index, Action<GridContent> take, Func<int> count, int before, int attempts,
+        CancellationToken cancellationToken)
     {
-        var json = await browser.EvaluateAsync(PortalScripts.ScrollGridAt(index, toTop), cancellationToken)
-            .ConfigureAwait(false);
+        GridContent? next = null;
+
+        // The grid draws the newly visible rows on its next frame. Wait for one we have not
+        // seen rather than guessing at a delay.
+        for (var attempt = 0; attempt < attempts; attempt++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(150), cancellationToken).ConfigureAwait(false);
+
+            next = await ReadPageAsync(index, cancellationToken).ConfigureAwait(false);
+            if (next is null) return null;
+
+            take(next);
+            if (count() > before) break;
+        }
+
+        return next;
+    }
+
+    private async Task<bool> MoveAsync(int index, string step, CancellationToken cancellationToken)
+    {
+        string json;
+        try
+        {
+            json = await browser.EvaluateAsync(PortalScripts.ScrollGridAt(index, step), cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return false;
+        }
 
         try
         {
@@ -314,6 +422,31 @@ public sealed class PortalGridReader(IPortalBrowser browser)
         catch (JsonException)
         {
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Writes the grid's sizes to the portal log when rows are still missing.
+    /// </summary>
+    /// <remarks>
+    /// The fix in 0.7.3 was written from the log alone, against a page nobody had measured,
+    /// and it did not take. The next shortfall carries what it takes to see why: the window,
+    /// the grid, its viewports and the paging summary. Sizes and class names only — nothing
+    /// the page says about any case.
+    /// </remarks>
+    private async Task LogMeasurementAsync(GridContent page, int gathered, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var json = await browser.EvaluateAsync(PortalScripts.ScrollGridAt(page.Index, "measure"), cancellationToken)
+                .ConfigureAwait(false);
+            PortalLog.Write(
+                $"מדידת רשת {page.Index}: נאספו {gathered}; סיכום הדף {page.From?.ToString() ?? "?"}–{page.To?.ToString() ?? "?"} " +
+                $"מתוך {page.Total?.ToString() ?? "?"}; גלילה {(page.ScrollsFurther ? "יש" : "אין")}; {json}");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            PortalLog.Write($"מדידת רשת {page.Index}: לא הצליחה — {ex.Message}");
         }
     }
 
@@ -380,7 +513,11 @@ public sealed class PortalGridReader(IPortalBrowser browser)
 
                 // "Last page" and "no next button" are the grid saying it is complete, not
                 // a failure to page. Anything else is a failure to page.
-                if (reason is "last-page" or "no-next-button")
+                // Except a missing button on a page whose own summary says there is more:
+                // "1 עד 17 מתוך 197" with no button found is the reader failing to see the
+                // button, not the grid ending, and was taken for the end for a month.
+                var summarySaysMore = total is int all && shownTo is int upTo && upTo < all;
+                if (reason is "last-page" || (reason is "no-next-button" && !summarySaysMore))
                 {
                     reachedEnd = true;
                     break;
@@ -418,6 +555,7 @@ public sealed class PortalGridReader(IPortalBrowser browser)
         if (problem is null && total is int expected && rows.Count < expected)
         {
             problem = $"נאספו {rows.Count} מתוך {expected} שורות שהדף מדווח עליהן.";
+            await LogMeasurementAsync(first, rows.Count, cancellationToken).ConfigureAwait(false);
         }
 
         // Only when the grid never said it was finished *and* never said how many there

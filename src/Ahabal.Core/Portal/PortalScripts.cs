@@ -238,8 +238,12 @@ public static class PortalScripts
           }
 
           // Whether rows are hidden below the fold. A page of 197 cases is drawn as the 17
-          // that fit on screen, and the DOM holds nothing else.
-          const viewport = grid.querySelector('.ag-body-viewport');
+          // that fit on screen, and the DOM holds nothing else. Whichever of the grid's own
+          // viewports actually scrolls: 0.7.3 asked .ag-body-viewport alone, found it not
+          // scrolling on the live case list, and never tried.
+          const viewports = [...grid.querySelectorAll(
+            '.ag-body-viewport, .ag-body-vertical-scroll-viewport, .ag-center-cols-viewport, .ag-body')];
+          const viewport = viewports.find((v) => v.scrollHeight > v.clientHeight + 2) || viewports[0];
           const scroll = viewport
             ? { top: viewport.scrollTop, height: viewport.scrollHeight, client: viewport.clientHeight }
             : null;
@@ -257,40 +261,133 @@ public static class PortalScripts
         """;
 
     /// <summary>
-    /// Scrolls a grid's rows: to the top, or down by most of a screen.
+    /// Brings a grid's undrawn rows into the DOM, by whichever means works on the page.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// ag-Grid renders only the rows in view and those just beyond it. The case list shows a
     /// whole page of 197 cases as one long scroll, of which the DOM holds 17 at a time — so
     /// reading the DOM once returned 17 and the next button, correctly, said there was no next
-    /// page. Moving down by less than a screen leaves an overlap, and the row indexes remove it.
-    /// Scrolling is reading: it sends nothing to the server.
+    /// page.
+    /// </para>
+    /// <para>
+    /// 0.7.3 had one way in — scroll <c>.ag-body-viewport</c> — and on the live list it found
+    /// nothing to scroll and returned the 17 again, with nothing in the log to say why. So
+    /// there are three ways now, tried in order by the reader, and a measurement:
+    /// </para>
+    /// <list type="bullet">
+    /// <item><c>down</c> / <c>top</c>: scroll whichever of the grid's own viewports scrolls.</item>
+    /// <item><c>grow:N</c> / <c>shrink</c>: make the grid's box tall enough for N rows, so
+    /// ag-Grid draws them all at once, and put it back. It needs nothing to scroll, and the
+    /// hidden window's size does not matter.</item>
+    /// <item><c>keys</c>: focus the last drawn row and press the down arrow, as a person
+    /// would. ag-Grid scrolls the focused row into view itself.</item>
+    /// <item><c>measure</c>: sizes only — of the window, the grid and its viewports — for
+    /// the log, when rows are still missing. No text from the page.</item>
+    /// </list>
+    /// <para>
+    /// All of it is reading: none of it sends anything to the server, selects a row or
+    /// clicks one.
+    /// </para>
     /// </remarks>
     public static string ScrollGrid => $$"""
         ((scrollIndex, scrollStep) => {
           {{Docs}}
           const grids = queryAll('.ag-root, [class*="ag-root"]');
           const grid = grids[scrollIndex || 0];
-          const viewport = grid && grid.querySelector('.ag-body-viewport');
-          if (!viewport) return JSON.stringify({ moved: false, reason: 'no-viewport' });
+          if (!grid) return JSON.stringify({ moved: false, reason: 'no-grid' });
 
-          const before = viewport.scrollTop;
-          viewport.scrollTop = scrollStep === 'top'
-            ? 0
-            : before + Math.max(1, Math.floor(viewport.clientHeight * 0.8));
+          const parts = String(scrollStep).split(':');
+          const mode = parts[0];
+          const arg = +parts[1] || 0;
+          const doc = grid.ownerDocument;
+          const win = doc.defaultView || window;
 
-          return JSON.stringify({
-            moved: viewport.scrollTop !== before,
-            top: viewport.scrollTop,
-            height: viewport.scrollHeight,
-            client: viewport.clientHeight,
-          });
+          const drawn = () => [...(grid.querySelector('.ag-center-cols-container') || grid)
+            .querySelectorAll('.ag-row')];
+          const indexOf = (r) => { const a = r.getAttribute('row-index'); return a === null || a === '' ? -1 : +a; };
+          const lastIndex = () => drawn().reduce((m, r) => Math.max(m, indexOf(r)), -1);
+          const viewports = () => [...grid.querySelectorAll(
+            '.ag-body-viewport, .ag-body-vertical-scroll-viewport, .ag-center-cols-viewport, .ag-body')];
+          const scroller = () => viewports().find((v) => v.scrollHeight > v.clientHeight + 2);
+          const rowHeight = () => { const r = drawn()[0]; return (r && r.offsetHeight) || 40; };
+          const host = (grid.closest('.ag-root-wrapper') || grid).parentElement;
+          const done = (moved, extra) => JSON.stringify(Object.assign({ moved, mode, last: lastIndex() }, extra || {}));
+
+          if (mode === 'top') {
+            let moved = false;
+            for (const v of viewports()) if (v.scrollTop > 0) { v.scrollTop = 0; moved = true; }
+            return done(moved);
+          }
+
+          if (mode === 'down') {
+            const v = scroller();
+            if (!v) return done(false, { reason: 'no-scroller' });
+            const before = v.scrollTop;
+            // Most of a screen, and never less than a few rows: a viewport only a few pixels
+            // high would otherwise crawl.
+            v.scrollTop = before + Math.max(Math.floor(v.clientHeight * 0.8), rowHeight() * 5);
+            return done(v.scrollTop !== before, { top: v.scrollTop, height: v.scrollHeight, client: v.clientHeight });
+          }
+
+          if (mode === 'grow') {
+            if (!host) return done(false, { reason: 'no-host' });
+            if (host.dataset.ahabalHeight === undefined) host.dataset.ahabalHeight = host.style.height || '';
+            host.style.height = Math.min(400000, Math.max(1, arg) * rowHeight() + 600) + 'px';
+            return done(true, { height: host.style.height });
+          }
+
+          if (mode === 'shrink') {
+            if (!host || host.dataset.ahabalHeight === undefined) return done(false);
+            host.style.height = host.dataset.ahabalHeight;
+            delete host.dataset.ahabalHeight;
+            return done(true);
+          }
+
+          if (mode === 'keys') {
+            const rows = drawn().filter((r) => indexOf(r) >= 0);
+            if (!rows.length) return done(false, { reason: 'no-rows' });
+            const last = rows.reduce((a, b) => (indexOf(b) > indexOf(a) ? b : a));
+            const cell = last.querySelector('.ag-cell');
+            if (!cell) return done(false, { reason: 'no-cell' });
+            const before = indexOf(last);
+            cell.focus();
+            for (let k = 0; k < 10; k++) {
+              (doc.activeElement || cell).dispatchEvent(new KeyboardEvent('keydown', {
+                key: 'ArrowDown', code: 'ArrowDown', keyCode: 40, which: 40, bubbles: true, cancelable: true,
+              }));
+            }
+            return done(lastIndex() > before, { before });
+          }
+
+          if (mode === 'measure') {
+            const box = (v) => ({
+              cls: String(v.className || v.tagName).replace(/\s+/g, ' ').slice(0, 80),
+              top: v.scrollTop, height: v.scrollHeight, client: v.clientHeight,
+            });
+            const theme = grid.closest('[class*="ag-theme"]');
+            return done(false, {
+              window: { inner: win.innerHeight, width: win.innerWidth, hidden: doc.hidden },
+              grid: Math.round(grid.getBoundingClientRect().height),
+              host: host ? Math.round(host.getBoundingClientRect().height) : null,
+              hostStyle: host ? host.style.height || '' : null,
+              theme: theme ? String(theme.className).slice(0, 80) : null,
+              drawn: drawn().length,
+              rowHeight: rowHeight(),
+              viewports: viewports().map(box),
+            });
+          }
+
+          return done(false, { reason: 'unknown-mode' });
         })(GRID_INDEX, 'STEP')
         """;
 
-    /// <summary>Substitutes the grid index and direction into <see cref="ScrollGrid"/>.</summary>
-    public static string ScrollGridAt(int index, bool toTop) =>
-        ScrollGrid.Replace("GRID_INDEX", index.ToString()).Replace("'STEP'", toTop ? "'top'" : "'down'");
+    /// <summary>Substitutes the grid index and mode into <see cref="ScrollGrid"/>.</summary>
+    public static string ScrollGridAt(int index, string step) =>
+        ScrollGrid.Replace("GRID_INDEX", index.ToString()).Replace("'STEP'", "'" + step + "'");
+
+    /// <summary>The two plain scrolls, which is what most callers want.</summary>
+    public static string ScrollGridAt(int index, bool toTop) => ScrollGridAt(index, toTop ? "top" : "down");
 
     /// <summary>
     /// Moves the grid to its next page and reports whether it could.
@@ -311,13 +408,19 @@ public static class PortalScripts
             return r ? r.textContent.trim() : '';
           };
 
+          // ag-Grid 33, which the portal runs, marks the button data-ref="btNext" and draws
+          // it as a div with role=button. Asked only for ref="btNext" or a <button>, the
+          // case list was "1 עד 17 מתוך 197" with no next button — so every sync read the
+          // first page of twelve and called it the whole list.
+          const label = (b) => ((b.textContent || '') + ' ' + (b.getAttribute('aria-label') || '')).trim();
           const button =
-            grid.querySelector('[ref="btNext"]') ||
-            [...grid.querySelectorAll('button, a')]
-              .find((b) => (b.textContent || '').trim().indexOf('לדף הבא') > -1);
+            grid.querySelector('[data-ref="btNext"], [ref="btNext"]') ||
+            [...grid.querySelectorAll('button, a, [role="button"]')]
+              .find((b) => /לדף הבא|הדף הבא|Next Page/.test(label(b)));
 
           if (!button) return JSON.stringify({ clicked: false, reason: 'no-next-button' });
-          if (button.disabled || button.classList.contains('ag-disabled')) {
+          if (button.disabled || button.classList.contains('ag-disabled')
+              || button.getAttribute('aria-disabled') === 'true') {
             return JSON.stringify({ clicked: false, reason: 'last-page' });
           }
 

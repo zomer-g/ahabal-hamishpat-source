@@ -37,6 +37,12 @@ public class PortalGridPagingTests
         /// </summary>
         public int RowsPerItem { get; init; } = 1;
 
+        /// <summary>
+        /// Whether the reader fails to see the next button, as it failed on ag-Grid 33's
+        /// <c>data-ref</c> div. The grid itself has more pages all the same.
+        /// </summary>
+        public bool ButtonUnseen { get; init; }
+
         public int Page { get; private set; }
         public int NextClicks { get; private set; }
 
@@ -49,6 +55,9 @@ public class PortalGridPagingTests
             if (script.Contains("clicked", StringComparison.Ordinal))
             {
                 NextClicks++;
+
+                if (ButtonUnseen)
+                    return Task.FromResult("""{"clicked":false,"reason":"no-next-button"}""");
 
                 if (StopsTurningAfter is int stop && Page >= stop)
                     return Task.FromResult("""{"clicked":true,"before":"stuck"}""");
@@ -111,9 +120,27 @@ public class PortalGridPagingTests
         /// <summary>Whether drawn rows carry their row-index.</summary>
         public bool Indexed { get; init; } = true;
 
+        /// <summary>
+        /// The step between consecutive rows' row-index. The motions grid numbers its unfolded
+        /// detail rows in the same sequence and draws them elsewhere, so its rows skip numbers.
+        /// </summary>
+        public int IndexStride { get; init; } = 1;
+
+        /// <summary>Whether any of the grid's viewports scrolls. 0.7.3 met one that did not.</summary>
+        public bool Scrollable { get; init; } = true;
+
+        /// <summary>Whether a taller box makes the grid draw every row.</summary>
+        public bool Grows { get; init; }
+
+        /// <summary>Whether the down arrow moves the drawn window.</summary>
+        public bool AnswersKeys { get; init; }
+
         public int Top { get; private set; }
         public int Scrolls { get; private set; }
+        public int KeyPresses { get; private set; }
         public int NextClicks { get; private set; }
+        public int Measurements { get; private set; }
+        public bool Grown { get; private set; }
 
         private int Drawn { get; set; }
 
@@ -122,23 +149,47 @@ public class PortalGridPagingTests
         {
             if (script.Contains("scrollStep", StringComparison.Ordinal))
             {
+                // The mode is the call's last argument. The script's own body names every
+                // mode too, so looking anywhere else reads every call as the first one found.
+                var tail = script.TrimEnd();
+                var open = tail.LastIndexOf(", '", StringComparison.Ordinal);
+                var mode = tail[(open + 3)..^2];
+
                 var before = Top;
-                // The direction is the call's last argument. The script's own body mentions
-                // 'top' too, so looking anywhere else reads every scroll as one to the top.
-                if (script.TrimEnd().EndsWith("'top')", StringComparison.Ordinal))
+                var moved = false;
+                switch (mode.Split(':')[0])
                 {
-                    Top = 0;
-                    Drawn = 0;
-                }
-                else
-                {
-                    Scrolls++;
-                    // Most of a screen, as the real script moves.
-                    Top = Math.Min(Rows - InView, Top + InView * 8 / 10);
-                    if (StopsDrawingAfter is not int stop || Scrolls <= stop) Drawn = Top;
+                    case "top":
+                        Top = 0;
+                        Drawn = 0;
+                        moved = before != 0;
+                        break;
+                    case "down" when Scrollable:
+                        Scrolls++;
+                        // Most of a screen, as the real script moves.
+                        Top = Math.Min(Rows - InView, Top + InView * 8 / 10);
+                        if (StopsDrawingAfter is not int stop || Scrolls <= stop) Drawn = Top;
+                        moved = Top != before;
+                        break;
+                    case "grow":
+                        Grown = Grows;
+                        moved = true;
+                        break;
+                    case "shrink":
+                        Grown = false;
+                        moved = true;
+                        break;
+                    case "keys" when AnswersKeys:
+                        KeyPresses++;
+                        Drawn = Math.Min(Rows - InView, Drawn + 10);
+                        moved = true;
+                        break;
+                    case "measure":
+                        Measurements++;
+                        break;
                 }
 
-                return Task.FromResult(JsonSerializer.Serialize(new { moved = Top != before, top = Top }));
+                return Task.FromResult(JsonSerializer.Serialize(new { moved, mode, top = Top }));
             }
 
             if (script.Contains("clicked", StringComparison.Ordinal))
@@ -154,12 +205,12 @@ public class PortalGridPagingTests
                 return Task.FromResult("""{"ok":false,"error":"grid-not-found","gridCount":1}""");
 
             // Drawn out of order, as ag-Grid appends recycled rows wherever it likes.
-            var rows = Enumerable.Range(Drawn, Math.Min(InView, Rows - Drawn))
+            var rows = (Grown ? Enumerable.Range(0, Rows) : Enumerable.Range(Drawn, Math.Min(InView, Rows - Drawn)))
                 .Reverse()
                 .Select(n => Indexed
                     ? (object)new Dictionary<string, object>
                     {
-                        ["__row_index"] = n,
+                        ["__row_index"] = n * IndexStride,
                         ["CaseDisplayIdentifier"] = $"{10000 + n}-01-24",
                     }
                     : new Dictionary<string, object> { ["CaseDisplayIdentifier"] = $"{10000 + n}-01-24" });
@@ -170,7 +221,9 @@ public class PortalGridPagingTests
                 ok = true,
                 labels = new Dictionary<string, string> { ["CaseDisplayIdentifier"] = "מספר תיק" },
                 paging = new { from = 1, to = Rows, total = Rows },
-                scroll = new { top = Top * rowHeight, height = Rows * rowHeight, client = InView * rowHeight },
+                scroll = Scrollable
+                    ? new { top = Top * rowHeight, height = Rows * rowHeight, client = InView * rowHeight }
+                    : new { top = 0, height = InView * rowHeight, client = InView * rowHeight },
                 rows,
             }));
         }
@@ -247,6 +300,120 @@ public class PortalGridPagingTests
     }
 
     private static void Quiet() => PortalLog.Sink = _ => { };
+
+    [Fact]
+    public async Task Gaps_in_the_row_numbers_are_not_missing_rows_when_the_page_says_how_many_it_holds()
+    {
+        Quiet();
+        // 16.12, live: a motions page "11–15 מתוך 18" read whole, 17 rows, and their row-index
+        // skipping the detail rows drawn in another container. The gap check called it four
+        // rows missing and held the list back as partial. The page's own count says otherwise.
+        var browser = new VirtualGrid { Rows = 60, IndexStride = 2 };
+
+        var grid = await new PortalGridReader(browser).ReadFirstPopulatedAsync();
+
+        Assert.NotNull(grid);
+        Assert.Null(grid.Problem);
+        Assert.Equal(60, grid.Rows.Count);
+    }
+
+
+    [Fact]
+    public async Task A_next_button_not_found_while_the_summary_says_more_is_a_problem_not_the_end()
+    {
+        Quiet();
+        // 16.12, measured live on 0.7.4: "1 עד 17 מתוך 197" and "no-next-button". ag-Grid 33
+        // draws the button as a div with data-ref, which the reader did not look for, and the
+        // missing button was taken for the last page — every sync for a month.
+        var browser = new PagedGrid { Rows = 25, ButtonUnseen = true };
+
+        var grid = await new PortalGridReader(browser).ReadFirstPopulatedAsync();
+
+        Assert.NotNull(grid);
+        Assert.Equal(10, grid.Rows.Count);
+        Assert.NotNull(grid.Problem);
+        Assert.Contains("no-next-button", grid.Problem);
+    }
+
+    [Fact]
+    public void The_next_button_is_looked_for_as_ag_Grid_33_draws_it()
+    {
+        var script = PortalScripts.NextPageAt(0);
+
+        Assert.Contains("data-ref=\"btNext\"", script);
+        Assert.Contains("[role=\"button\"]", script);
+        Assert.Contains("aria-disabled", script);
+    }
+
+
+    [Fact]
+    public async Task A_list_whose_viewport_does_not_scroll_is_read_by_stretching_the_grid()
+    {
+        Quiet();
+        // 15.12, on 0.7.3: the personal identity's list again read as 17 of 197, and no
+        // scroll was even tried — the one viewport asked said it did not scroll. Made tall
+        // enough, the grid draws every row at once, and nothing has to scroll.
+        var browser = new VirtualGrid { Rows = 197, Scrollable = false, Grows = true };
+
+        var grid = await new PortalGridReader(browser).ReadFirstPopulatedAsync();
+
+        Assert.NotNull(grid);
+        Assert.Null(grid.Problem);
+        Assert.Equal(
+            Enumerable.Range(0, 197).Select(n => $"{10000 + n}-01-24"),
+            grid.Rows.Select(r => r.Get("CaseDisplayIdentifier", "מספר תיק")));
+
+        // Put back as it was, and never a click.
+        Assert.False(browser.Grown);
+        Assert.Equal(0, browser.NextClicks);
+    }
+
+    [Fact]
+    public async Task When_neither_scrolling_nor_stretching_draws_rows_the_down_arrow_does()
+    {
+        Quiet();
+        var browser = new VirtualGrid { Rows = 197, Scrollable = false, AnswersKeys = true };
+
+        var grid = await new PortalGridReader(browser).ReadFirstPopulatedAsync();
+
+        Assert.NotNull(grid);
+        Assert.Null(grid.Problem);
+        Assert.Equal(197, grid.Rows.Count);
+        Assert.True(browser.KeyPresses > 0);
+    }
+
+    [Fact]
+    public async Task A_shortfall_nothing_could_fill_is_named_and_measured_for_the_log()
+    {
+        var lines = new List<string>();
+        PortalLog.Sink = lines.Add;
+
+        // Every way in fails. The list must not pass for whole, and the log must say what the
+        // grid looked like, so the next fix is not written blind as 0.7.3's was.
+        var browser = new VirtualGrid { Rows = 197, Scrollable = false };
+
+        var grid = await new PortalGridReader(browser).ReadFirstPopulatedAsync();
+
+        Assert.NotNull(grid);
+        Assert.Equal(17, grid.Rows.Count);
+        Assert.Contains("מתוך 197", grid.Problem);
+        Assert.True(browser.Measurements > 0);
+        Assert.Contains(lines, l => l.StartsWith("מדידת רשת", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_scroll_that_stalls_is_made_good_by_stretching_and_is_not_a_problem()
+    {
+        Quiet();
+        var browser = new VirtualGrid { Rows = 197, StopsDrawingAfter = 2, Grows = true };
+
+        var grid = await new PortalGridReader(browser).ReadFirstPopulatedAsync();
+
+        Assert.NotNull(grid);
+        Assert.Null(grid.Problem);
+        Assert.Equal(197, grid.Rows.Count);
+    }
+
 
     [Fact]
     public async Task Gathers_every_page_and_not_only_the_first()
