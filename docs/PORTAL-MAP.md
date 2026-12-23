@@ -280,6 +280,7 @@ LawyerHomePage → MyCasesListView (GET) → buttonsGroup:searchButton
 מושכת אותו כ"נספח" של שורת הפרוטוקול, בשם "תמליל הדיון". כפתורים אחרים בשורה —
 `btnGoTranscriptionOrder` (הזמנת תמלול, ייתכן בתשלום), `btnDownloadFile`, `btnPlayAudio`,
 `btnGetAutoTranscription` — **לעולם לא נלחצים**, ונבדק ב‑`PortalAttachmentsTests`.
+לשורה יכול להיות תמליל **בלי** מסמך פרוטוקול; אז היא מותאמת למאגר לפי `SittingDateString` ו‑`Pages`.
 
 ### נספחים — מופה חי, 17.10
 

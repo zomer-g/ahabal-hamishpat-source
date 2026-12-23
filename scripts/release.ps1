@@ -122,7 +122,10 @@ function Invoke-ManifestSignature([string]$ManifestPath, [string]$SignaturePath)
     if ($LASTEXITCODE -ne 0) { throw "בניית כלי החתימה (release-crypto.cs) נכשלה." }
     $cryptoDll = Join-Path $cryptoDir 'release-crypto.dll'
     $signtoolVar = Get-Variable -Name signtool -Scope Script -ErrorAction SilentlyContinue
-    if ($signtoolVar -and $signtoolVar.Value) { Invoke-CodeSignature @($cryptoDll) }
+    # To the screen, not into this function's result: whatever signtool prints would otherwise
+    # become part of the fingerprint returned below (0.7.4 printed "נחתם במפתח Done Adding
+    # Additional Store File: …" before the key).
+    if ($signtoolVar -and $signtoolVar.Value) { Invoke-CodeSignature @($cryptoDll) | Out-Host }
 
     try {
         $out = & dotnet $cryptoDll sign $Key $ManifestPath $SignaturePath

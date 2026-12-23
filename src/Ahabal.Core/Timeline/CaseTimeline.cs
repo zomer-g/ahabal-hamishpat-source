@@ -150,6 +150,18 @@ public sealed record TimelineItem
     public TimelineDocument? Document { get; init; }
 
     /// <summary>
+    /// The transcript of a portal protocol row that has no document of its own. Where there is
+    /// a document, the transcript is under it, in <see cref="TimelineDocument.PortalAttachments"/>.
+    /// </summary>
+    public IReadOnlyList<TimelinePortalAttachment> Transcripts { get; init; } = [];
+
+    /// <summary>
+    /// Whether the store was read for such a row. An empty <see cref="Transcripts"/> means
+    /// "none" only when this is true.
+    /// </summary>
+    public bool TranscriptsRead { get; init; }
+
+    /// <summary>
     /// Set when the other source lists the same entry too.
     ///
     /// Only ever on the entry that was kept, and only after an exact match on both date and
@@ -371,6 +383,22 @@ public static class CaseTimeline
             Add(detail?.Decisions, "decision", "החלטה", "Decisions", skip);
         }
 
+        IReadOnlyList<TimelinePortalAttachment> AttachmentsOf(PortalRow row) =>
+            row.Attachments is not { } attachments
+                ? []
+                : [.. attachments.Select(a => new TimelinePortalAttachment(
+                    a.Number,
+                    a.Description,
+                    a.PresentedAt is { Length: >= 10 } at ? at[..10].Replace('/', '.') : a.PresentedAt,
+                    a.Open?.Argument,
+                    a.Open?.Target,
+                    a.Published,
+                    a.Open is { } o && portalLocal.Contains(o.Argument),
+                    a.Open is { } f ? portalFailures.GetValueOrDefault(f.Argument) : null)
+                {
+                    Label = a.Label,
+                })];
+
         void Add(PortalTable? table, string kind, string kindLabel, string folder, HashSet<string>? skip = null)
         {
             if (table is null) return;
@@ -412,21 +440,11 @@ public static class CaseTimeline
                         Problem: portalFailures.GetValueOrDefault(key))
                     {
                         PortalAttachmentsRead = row.Attachments is not null,
-                        PortalAttachments = row.Attachments is not { } attachments
-                            ? []
-                            : [.. attachments.Select(a => new TimelinePortalAttachment(
-                                a.Number,
-                                a.Description,
-                                a.PresentedAt is { Length: >= 10 } at ? at[..10].Replace('/', '.') : a.PresentedAt,
-                                a.Open?.Argument,
-                                a.Open?.Target,
-                                a.Published,
-                                a.Open is { } o && portalLocal.Contains(o.Argument),
-                                a.Open is { } f ? portalFailures.GetValueOrDefault(f.Argument) : null)
-                            {
-                                Label = a.Label,
-                            })],
+                        PortalAttachments = AttachmentsOf(row),
                     },
+                    // A sitting whose transcript is offered and whose protocol is not.
+                    Transcripts = key is null && kind == "protocol" ? AttachmentsOf(row) : [],
+                    TranscriptsRead = key is null && kind == "protocol" && row.Attachments is not null,
                     Fields = row.Fields,
                     Labels = row.Labels,
                 });

@@ -186,4 +186,76 @@ public class PortalAttachmentsTests
         Assert.False(PortalAttachments.IsDocumentButton(PortalCaseCollector.Folder.Motions, "_ctl0:btnDetails"));
         Assert.False(PortalAttachments.IsDocumentButton(PortalCaseCollector.Folder.Pleas, "_ctl0:btnShowDocumentViewingHistory"));
     }
+
+    // A sitting whose transcript is offered while its protocol is not. Numbers invented.
+    private const string TranscriptOnly = """
+        [{"SittingDateString":"18/11/2025","Pages":"9  -  8","DocumentID":901,"IsIDCPublished":true,"ProtocolID":32,"TranscriptionOrderDocumentID":4977,"IsTranscriptionOrderIDCPublished":true},
+         {"SittingDateString":"04/12/2025","Pages":"11  -  10","DocumentID":0,"IsIDCPublished":false,"ProtocolID":33,"TranscriptionOrderDocumentID":5034,"IsTranscriptionOrderIDCPublished":true},
+         {"SittingDateString":"09/12/2025","Pages":"13  -  12","DocumentID":null,"IsIDCPublished":false,"ProtocolID":34,"TranscriptionOrderDocumentID":0,"TranscriptionOrderAutoStatusID":2,"IsTranscriptionOrderIDCPublished":false}]
+        """;
+
+    private static PortalRow Undocumented(string date, string pages, params PortalPostback[] buttons)
+    {
+        var row = new PortalRow { Fields = { ["SittingDate"] = date, ["Pages"] = pages } };
+        for (var i = 0; i < buttons.Length; i++) row.Actions[$"b{i}"] = buttons[i];
+        return row;
+    }
+
+    [Fact]
+    public void A_transcript_is_found_on_a_sitting_that_has_no_protocol_document()
+    {
+        var documented = Row("901");
+        var bare = Undocumented("04/12/2025", "11 - 10");
+
+        var found = PortalAttachments.Attach(PortalCaseCollector.Folder.Protocols, [documented, bare], TranscriptOnly);
+
+        Assert.Equal(2, found);
+        Assert.Equal("4977", Assert.Single(documented.Attachments!).Open!.Argument);
+        Assert.Equal(
+            new PortalPostback("_ctl0:btnGetTranscriptionDocument", "5034"),
+            Assert.Single(bare.Attachments!).Open);
+        Assert.Equal("33", bare.StoreId);
+    }
+
+    [Fact]
+    public void Two_sittings_that_look_the_same_are_not_guessed_between()
+    {
+        var first = Undocumented("04/12/2025", "11 - 10");
+        var second = Undocumented("04/12/2025", "11 - 10");
+        var otherPages = Undocumented("04/12/2025", "15 - 14");
+
+        PortalAttachments.Attach(
+            PortalCaseCollector.Folder.Protocols, [first, second, otherPages], TranscriptOnly);
+
+        Assert.Null(first.Attachments);
+        Assert.Null(second.Attachments);
+        Assert.Null(otherPages.Attachments);
+    }
+
+    [Fact]
+    public void A_transcript_button_drawn_in_the_row_is_enough_when_the_store_does_not_match()
+    {
+        var row = Undocumented("01/01/2026", "2 - 1", new PortalPostback("_ctl0:btnGetTranscriptionDocument", "6001"));
+
+        PortalAttachments.Attach(PortalCaseCollector.Folder.Protocols, [row], TranscriptOnly);
+
+        var transcript = Assert.Single(row.Attachments!);
+        Assert.Equal("6001", transcript.Open!.Argument);
+        Assert.Equal("תמליל הדיון", transcript.Label);
+    }
+
+    [Fact]
+    public void Ordering_a_transcript_is_never_taken_for_one_and_the_row_is_logged()
+    {
+        var row = Undocumented("09/12/2025", "13 - 12", new PortalPostback("_ctl0:btnGoTranscriptionOrder", "34"));
+
+        PortalAttachments.Attach(PortalCaseCollector.Folder.Protocols, [row], TranscriptOnly);
+
+        Assert.Empty(row.Attachments!);
+
+        var line = Assert.Single(PortalAttachments.DescribeUnopened(
+            PortalCaseCollector.Folder.Protocols, [row], TranscriptOnly));
+        Assert.Contains("btnGoTranscriptionOrder", line);
+        Assert.Contains("TranscriptionOrderAutoStatusID=2", line);
+    }
 }

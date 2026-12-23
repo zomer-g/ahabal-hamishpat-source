@@ -258,6 +258,10 @@ export interface TimelineItem {
   source: "api" | "portal";
   collectedAt: string | null;
   document: TimelineDocument | null;
+  /** The transcript of a protocol row נט המשפט shows without a document of its own. */
+  transcripts?: TimelinePortalAttachment[];
+  /** Whether that was read. An empty list means "none" only when true. */
+  transcriptsRead?: boolean;
   /** Set on the surviving entry when both sources listed the same thing. */
   alsoIn: string | null;
   /**

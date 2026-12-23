@@ -173,14 +173,12 @@ public static class CaseReadableCopy
                 : new ReadableFile(null, null, false, doc.Problem);
         }
 
-        List<ReadableFile> AttachmentsOf(TimelineDocument? doc)
+        List<ReadableFile> AttachmentsOf(TimelineItem item)
         {
-            if (doc is null) return [];
-
-            var api = doc.Attachments
+            var api = (item.Document?.Attachments ?? [])
                 .Select(a => new ReadableFile(a.Title ?? $"נספח {a.Number}", InDocuments(a.FileName), true, null));
 
-            var portal = doc.PortalAttachments.Select(a =>
+            var portal = (item.Document?.PortalAttachments ?? item.Transcripts).Select(a =>
             {
                 var label = a.Label ?? $"נספח {a.Number}";
                 if (a.Description is { } d) label += $": {d}";
@@ -239,7 +237,7 @@ public static class CaseReadableCopy
                 Source = item.Source == TimelineSources.Api ? "ממשק בתי תוכנה" : "אתר נט המשפט",
                 CollectedAt = item.CollectedAt,
                 Document = DocumentOf(item.Document),
-                Attachments = AttachmentsOf(item.Document),
+                Attachments = AttachmentsOf(item),
                 AsShown = AsShown(item),
             })],
         };

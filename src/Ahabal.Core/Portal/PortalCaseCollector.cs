@@ -1169,6 +1169,9 @@ public sealed class PortalCaseCollector(IPortalBrowser browser)
         PortalLog.Write(found is null
             ? $"{what}: נספחים — המאגר {store} לא נמצא בדף או שאינו קריא. הנספחים לא נקראו."
             : $"{what}: נספחים — {found} נספחים ב-{matched} מתוך {rows.Count} שורות.");
+
+        foreach (var line in PortalAttachments.DescribeUnopened(folder, rows, value))
+            PortalLog.Write($"{what}: {line}");
     }
 
     /// <summary>

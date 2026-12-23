@@ -397,4 +397,42 @@ describe("CaseTimelineView", () => {
 
     expect(screen.getByText(/הנספחים לא נמשכו: שירות פנימי בנט המשפט לא הגיב/)).toBeInTheDocument();
   });
+
+  it("offers a transcript on a sitting that has no protocol document", () => {
+    show(
+      timeline({
+        items: [
+          item({
+            kind: "protocol",
+            kindLabel: "פרוטוקול",
+            title: "11 - 10",
+            source: "portal",
+            transcripts: [
+              {
+                number: 1,
+                description: null,
+                date: "04.12.2025",
+                key: "5034",
+                target: "_ctl0:btnGetTranscriptionDocument",
+                published: true,
+                local: true,
+                problem: null,
+                label: "תמליל הדיון",
+              },
+            ],
+            transcriptsRead: true,
+          }),
+        ],
+      }),
+    );
+
+    const link = screen.getByRole("link", { name: /תמליל הדיון של 11 - 10/ });
+    expect(link.getAttribute("href")).toContain("key=5034&folder=Protocols&target=_ctl0%3AbtnGetTranscriptionDocument");
+  });
+
+  it("does not let an unread transcript pass for a sitting without one", () => {
+    show(timeline({ items: [item({ kind: "protocol", source: "portal", transcriptsRead: false })] }));
+
+    expect(screen.getByText(/טרם נבדק אם יש לדיון תמליל/)).toBeInTheDocument();
+  });
 });

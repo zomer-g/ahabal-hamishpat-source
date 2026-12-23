@@ -168,4 +168,52 @@ public class CaseReadableCopyTests
             Directory.Delete(CaseArchive.DirectoryFor(key), recursive: true);
         }
     }
+
+    [Fact]
+    public void A_transcript_without_a_protocol_document_is_in_the_timeline_and_the_copy()
+    {
+        var row = new PortalRow
+        {
+            Fields = { ["SittingDate"] = "04/12/2025", ["Pages"] = "11 - 10" },
+            Labels = { ["SittingDate"] = "תאריך דיון", ["Pages"] = "מעמוד עד עמוד" },
+            Attachments =
+            [
+                new PortalAttachment(1, 5034, null, "04/12/2025", null, true,
+                    new PortalPostback("_ctl0:btnGetTranscriptionDocument", "5034"), "תמליל הדיון"),
+            ],
+        };
+
+        var detail = new PortalCaseDetail
+        {
+            CaseNumber = "1-01-26",
+            Protocols = new PortalTable { What = "פרוטוקולים", Rows = [row] },
+        };
+
+        var manifest = new ArchiveManifest
+        {
+            CaseStorageKey = "1-01-2026",
+            CaseDisplay = "1-01-26",
+            PortalDocuments =
+            [
+                new ArchivedPortalDocument
+                {
+                    Key = "5034", FileName = "תמליל (5034).pdf", Source = "פרוטוקולים",
+                    DownloadedAt = DateTimeOffset.Now,
+                },
+            ],
+        };
+
+        var timeline = CaseTimeline.Build("1-01-26", null, detail, manifest);
+
+        var item = Assert.Single(timeline.Items);
+        Assert.Null(item.Document);
+        Assert.True(item.TranscriptsRead);
+        Assert.Equal("5034", Assert.Single(item.Transcripts).Key);
+
+        var header = new CaseReadableCopy.CaseHeader("1-01-26", null, null, null, null, null, null, null, null);
+        var md = CaseReadableCopy.RenderMarkdown(
+            CaseReadableCopy.Build(header, timeline, [], manifest, DateTimeOffset.Now));
+
+        Assert.Contains("תמליל (5034).pdf", md);
+    }
 }

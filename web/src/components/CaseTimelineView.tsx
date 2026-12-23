@@ -5,7 +5,13 @@ import { EmptyState, LoadingState } from "./Feedback";
 import { HDate } from "./Num";
 import { useAuthMode } from "../hooks/useAuthMode";
 import { SOURCE_NAMES, sourceName } from "../lib/sources";
-import type { CaseTimeline, TimelineItem, TimelineSourceStatus } from "../lib/api";
+import type {
+  CaseTimeline,
+  PortalFolder,
+  TimelineItem,
+  TimelinePortalAttachment,
+  TimelineSourceStatus,
+} from "../lib/api";
 
 /**
  * Anything made only of digits and separators — a date, a time, a case number, an id.
@@ -395,7 +401,24 @@ function SourceMark({ item }: { item: TimelineItem }) {
 function DocumentCell({ caseKey, item }: { caseKey: string; item: TimelineItem }) {
   const doc = item.document;
 
-  if (!doc) return <span className="text-muted">אין מסמך</span>;
+  if (!doc) {
+    // A sitting can have a transcript and no protocol document. The transcript is listed
+    // here, or it would exist on disk and nowhere on the screen.
+    return (
+      <>
+        <span className="text-muted">אין מסמך</span>
+        {item.source === "portal" && item.kind === "protocol" && (
+          <PortalAttachments
+            caseKey={caseKey}
+            title={item.title}
+            folder="Protocols"
+            attachments={item.transcripts ?? []}
+            read={item.transcriptsRead ?? false}
+          />
+        )}
+      </>
+    );
+  }
 
   // Offered again with the reason the last attempt failed. A button repeated in silence
   // invites the same wait and the same result.
@@ -446,7 +469,13 @@ function DocumentCell({ caseKey, item }: { caseKey: string; item: TimelineItem }
       )}
       {doc.source === "portal" &&
         (doc.folder === "Pleas" || doc.folder === "Motions" || doc.folder === "Protocols") && (
-        <PortalAttachments caseKey={caseKey} title={item.title} doc={doc} />
+        <PortalAttachments
+          caseKey={caseKey}
+          title={item.title}
+          folder={doc.folder}
+          attachments={doc.portalAttachments ?? []}
+          read={doc.portalAttachmentsRead ?? false}
+        />
       )}
     </>
   );
@@ -523,17 +552,20 @@ function Attachments({
 function PortalAttachments({
   caseKey,
   title,
-  doc,
+  folder,
+  attachments,
+  read,
 }: {
   caseKey: string;
   title: string;
-  doc: NonNullable<TimelineItem["document"]>;
+  folder: PortalFolder;
+  attachments: TimelinePortalAttachment[];
+  read: boolean;
 }) {
-  const attachments = doc.portalAttachments ?? [];
   // A protocol's only companion is its transcript; everything else has נספחים.
-  const protocol = doc.folder === "Protocols";
+  const protocol = folder === "Protocols";
 
-  if (!doc.portalAttachmentsRead) {
+  if (!read) {
     return (
       <>
         <br />
@@ -576,7 +608,7 @@ function PortalAttachments({
         const href =
           `/cases/${encodeURIComponent(caseKey)}/portal-doc` +
           `?key=${encodeURIComponent(a.key)}` +
-          `&folder=${encodeURIComponent(doc.folder ?? "")}` +
+          `&folder=${encodeURIComponent(folder)}` +
           `&target=${encodeURIComponent(a.target)}` +
           `&title=${encodeURIComponent(`${named}${a.description ? ` (${a.description})` : ""} של ${title}`)}`;
 
